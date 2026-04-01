@@ -1,0 +1,35 @@
+.\objects\pwm.o: pwm.c
+.\objects\pwm.o: pwm.h
+.\objects\pwm.o: .\Libary\Include\gd32f10x_timer.h
+.\objects\pwm.o: .\CMSIS\gd32f10x.h
+.\objects\pwm.o: .\CMSIS\core_cm3.h
+.\objects\pwm.o: E:\keil5 MDK\ARM\ARMCC\Bin\..\include\stdint.h
+.\objects\pwm.o: .\CMSIS\core_cmInstr.h
+.\objects\pwm.o: .\CMSIS\core_cmFunc.h
+.\objects\pwm.o: .\CMSIS\system_gd32f10x.h
+.\objects\pwm.o: .\BSP\gd32f10x_libopt.h
+.\objects\pwm.o: .\Libary\Include\gd32f10x_fmc.h
+.\objects\pwm.o: .\CMSIS\gd32f10x.h
+.\objects\pwm.o: .\Libary\Include\gd32f10x_pmu.h
+.\objects\pwm.o: .\Libary\Include\gd32f10x_bkp.h
+.\objects\pwm.o: .\Libary\Include\gd32f10x_rcu.h
+.\objects\pwm.o: .\Libary\Include\gd32f10x_exti.h
+.\objects\pwm.o: .\Libary\Include\gd32f10x_gpio.h
+.\objects\pwm.o: .\Libary\Include\gd32f10x_crc.h
+.\objects\pwm.o: .\Libary\Include\gd32f10x_dma.h
+.\objects\pwm.o: .\Libary\Include\gd32f10x_dbg.h
+.\objects\pwm.o: .\Libary\Include\gd32f10x_adc.h
+.\objects\pwm.o: .\Libary\Include\gd32f10x_dac.h
+.\objects\pwm.o: .\Libary\Include\gd32f10x_fwdgt.h
+.\objects\pwm.o: .\Libary\Include\gd32f10x_wwdgt.h
+.\objects\pwm.o: .\Libary\Include\gd32f10x_rtc.h
+.\objects\pwm.o: .\Libary\Include\gd32f10x_timer.h
+.\objects\pwm.o: .\Libary\Include\gd32f10x_usart.h
+.\objects\pwm.o: .\Libary\Include\gd32f10x_i2c.h
+.\objects\pwm.o: .\Libary\Include\gd32f10x_spi.h
+.\objects\pwm.o: .\Libary\Include\gd32f10x_sdio.h
+.\objects\pwm.o: .\Libary\Include\gd32f10x_exmc.h
+.\objects\pwm.o: .\Libary\Include\gd32f10x_can.h
+.\objects\pwm.o: .\Libary\Include\gd32f10x_enet.h
+.\objects\pwm.o: E:\keil5 MDK\ARM\ARMCC\Bin\..\include\stdlib.h
+.\objects\pwm.o: .\Libary\Include\gd32f10x_misc.h

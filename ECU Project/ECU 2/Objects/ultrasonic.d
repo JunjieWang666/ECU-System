@@ -1,0 +1,37 @@
+.\objects\ultrasonic.o: ultrasonic.c
+.\objects\ultrasonic.o: .\Libary\Include\gd32f10x_gpio.h
+.\objects\ultrasonic.o: .\CMSIS\gd32f10x.h
+.\objects\ultrasonic.o: .\CMSIS\core_cm3.h
+.\objects\ultrasonic.o: E:\keil5 MDK\ARM\ARMCC\Bin\..\include\stdint.h
+.\objects\ultrasonic.o: .\CMSIS\core_cmInstr.h
+.\objects\ultrasonic.o: .\CMSIS\core_cmFunc.h
+.\objects\ultrasonic.o: .\CMSIS\system_gd32f10x.h
+.\objects\ultrasonic.o: .\BSP\gd32f10x_libopt.h
+.\objects\ultrasonic.o: .\Libary\Include\gd32f10x_fmc.h
+.\objects\ultrasonic.o: .\CMSIS\gd32f10x.h
+.\objects\ultrasonic.o: .\Libary\Include\gd32f10x_pmu.h
+.\objects\ultrasonic.o: .\Libary\Include\gd32f10x_bkp.h
+.\objects\ultrasonic.o: .\Libary\Include\gd32f10x_rcu.h
+.\objects\ultrasonic.o: .\Libary\Include\gd32f10x_exti.h
+.\objects\ultrasonic.o: .\Libary\Include\gd32f10x_gpio.h
+.\objects\ultrasonic.o: .\Libary\Include\gd32f10x_crc.h
+.\objects\ultrasonic.o: .\Libary\Include\gd32f10x_dma.h
+.\objects\ultrasonic.o: .\Libary\Include\gd32f10x_dbg.h
+.\objects\ultrasonic.o: .\Libary\Include\gd32f10x_adc.h
+.\objects\ultrasonic.o: .\Libary\Include\gd32f10x_dac.h
+.\objects\ultrasonic.o: .\Libary\Include\gd32f10x_fwdgt.h
+.\objects\ultrasonic.o: .\Libary\Include\gd32f10x_wwdgt.h
+.\objects\ultrasonic.o: .\Libary\Include\gd32f10x_rtc.h
+.\objects\ultrasonic.o: .\Libary\Include\gd32f10x_timer.h
+.\objects\ultrasonic.o: .\Libary\Include\gd32f10x_usart.h
+.\objects\ultrasonic.o: .\Libary\Include\gd32f10x_i2c.h
+.\objects\ultrasonic.o: .\Libary\Include\gd32f10x_spi.h
+.\objects\ultrasonic.o: .\Libary\Include\gd32f10x_sdio.h
+.\objects\ultrasonic.o: .\Libary\Include\gd32f10x_exmc.h
+.\objects\ultrasonic.o: .\Libary\Include\gd32f10x_can.h
+.\objects\ultrasonic.o: .\Libary\Include\gd32f10x_enet.h
+.\objects\ultrasonic.o: E:\keil5 MDK\ARM\ARMCC\Bin\..\include\stdlib.h
+.\objects\ultrasonic.o: .\Libary\Include\gd32f10x_misc.h
+.\objects\ultrasonic.o: Ultrasonic.h
+.\objects\ultrasonic.o: .\BSP\systick.h
+.\objects\ultrasonic.o: uart.h

@@ -1,0 +1,127 @@
+*** Using Compiler 'V5.06 update 5 (build 528)', folder: 'E:\keil5 MDK\ARM\ARMCC\Bin'
+Build target 'Target 1'
+compiling gd32f10x_it.c...
+BSP\gd32f10x_it.c(120): error:  #40: expected an identifier
+      can_struct_para_init(CAN_RX_MESSAGE_STRUCT, &can_rx_struct1);
+BSP\gd32f10x_it.c(120): error:  #260-D: explicit type is missing ("int" assumed)
+      can_struct_para_init(CAN_RX_MESSAGE_STRUCT, &can_rx_struct1);
+BSP\gd32f10x_it.c(120): error:  #92: identifier-list parameters may only be used in a function definition
+      can_struct_para_init(CAN_RX_MESSAGE_STRUCT, &can_rx_struct1);
+BSP\gd32f10x_it.c(120): error:  #147: declaration is incompatible with "void can_struct_para_init(can_struct_type_enum, void *)"  (declared at line 699 of ".\Libary\Include\gd32f10x_can.h")
+      can_struct_para_init(CAN_RX_MESSAGE_STRUCT, &can_rx_struct1);
+BSP\gd32f10x_it.c(121): error:  #79: expected a type specifier
+      can_message_receive(
+AN0, CAN_FIFO1, &can_rx_struct1);
+BSP\gd32f10x_it.c(121): error:  #79: expected a type specifier
+      can_message_receive(
+AN0, 
+AN_FIFO1, &can_rx_struct1);
+BSP\gd32f10x_it.c(121): error:  #79: expected a type specifier
+      can_message_receive(
+AN0, 
+AN_FIFO1, &can_rx_struct1);
+BSP\gd32f10x_it.c(121): error:  #260-D: explicit type is missing ("int" assumed)
+      can_message_receive(
+AN0, 
+AN_FIFO1, &can_rx_struct1);
+BSP\gd32f10x_it.c(121): error:  #147: declaration is incompatible with "void can_message_receive(uint32_t, uint8_t, can_receive_message_struct *)"  (declared at line 726 of ".\Libary\Include\gd32f10x_can.h")
+      can_message_receive(
+AN0, 
+AN_FIFO1, &can_rx_struct1);
+BSP\gd32f10x_it.c(124): warning:  #1295-D: Deprecated declaration CAN_Shared_Clear - give arg types
+      CAN_Shared_Clear();
+BSP\gd32f10x_it.c(124): error:  #260-D: explicit type is missing ("int" assumed)
+      CAN_Shared_Clear();
+BSP\gd32f10x_it.c(124): error:  #147: declaration is incompatible with "void CAN_Shared_Clear(void)"  (declared at line 46 of "..\ECU 2\can.h")
+      CAN_Shared_Clear();
+BSP\gd32f10x_it.c(127): error:  #77-D: this declaration has no storage class or type specifier
+      can_shared.rx_msg.id = can_rx_struct1.rx_sfid;
+BSP\gd32f10x_it.c(127): error:  #147: declaration is incompatible with "can_shared_t can_shared"  (declared at line 41 of "..\ECU 2\can.h")
+      can_shared.rx_msg.id = can_rx_struct1.rx_sfid;
+BSP\gd32f10x_it.c(127): error:  #65: expected a ";"
+      can_shared.rx_msg.id = can_rx_struct1.rx_sfid;
+BSP\gd32f10x_it.c(128): error:  #77-D: this declaration has no storage class or type specifier
+      can_shared.rx_msg.data_len = can_rx_struct1.rx_dlen;
+BSP\gd32f10x_it.c(128): error:  #65: expected a ";"
+      can_shared.rx_msg.data_len = can_rx_struct1.rx_dlen;
+BSP\gd32f10x_it.c(129): error:  #169: expected a declaration
+      for (uint8_t i = 0; i < can_rx_struct1.rx_dlen && i < 8; i++) {
+BSP\gd32f10x_it.c(132): warning:  #12-D: parsing restarts here after previous syntax error
+      can_shared.flags |= 
+AN_FLAG_RECEIVED;
+BSP\gd32f10x_it.c(135): error:  #79: expected a type specifier
+      can_fifo_release(
+AN0, CAN_FIFO1);
+BSP\gd32f10x_it.c(135): error:  #79: expected a type specifier
+      can_fifo_release(
+AN0, 
+AN_FIFO1);
+BSP\gd32f10x_it.c(135): error:  #260-D: explicit type is missing ("int" assumed)
+      can_fifo_release(
+AN0, 
+AN_FIFO1);
+BSP\gd32f10x_it.c(135): error:  #147: declaration is incompatible with "void can_fifo_release(uint32_t, uint8_t)"  (declared at line 728 of ".\Libary\Include\gd32f10x_can.h")
+      can_fifo_release(
+AN0, 
+AN_FIFO1);
+BSP\gd32f10x_it.c(139): error:  #169: expected a declaration
+      if (can_semaphore != NULL) {
+BSP\gd32f10x_it.c(144): warning:  #12-D: parsing restarts here after previous syntax error
+      can_flag_clear(
+AN0, CAN_FLAG_RFF1);
+BSP\gd32f10x_it.c(145): error:  #169: expected a declaration
+  }
+BSP\gd32f10x_it.c(190): warning:  #1-D: last line of file ends without a newline
+  }
+BSP\gd32f10x_it.c(190): warning: At end of source:  #12-D: parsing restarts here after previous syntax error
+BSP\gd32f10x_it.c: 5 warnings, 23 errors
+compiling rtos.c...
+rtos.c(25): error:  #20: identifier "Semaphore_wait_task" is undefined
+          Semaphore_wait_task,   // 任务函数
+rtos.c(34): error:  #20: identifier "dht11_send_task" is undefined
+  		dht11_send_task,
+rtos.c(43): error:  #20: identifier "ultra_send_task" is undefined
+  		ultra_send_task,
+rtos.c(9): warning:  #177-D: variable "dht11_data"  was declared but never referenced
+  static DHT11_Data_t* dht11_data = &dht11_data_buf; // 指针指向该静态结构体
+rtos.c(12): warning:  #177-D: variable "can_msg"  was declared but never referenced
+  static can_msg_t* can_msg = &can_msg_buf;
+rtos.c: 2 warnings, 3 errors
+compiling main.c...
+..\ECU 2\OLED.h(8): warning:  #1295-D: Deprecated declaration MyI2C_Init - give arg types
+  void MyI2C_Init();
+..\ECU 2\OLED.h(12): warning:  #1295-D: Deprecated declaration OLED_Clear - give arg types
+  void OLED_Clear();
+..\ECU 2\OLED.h(18): warning:  #1-D: last line of file ends without a newline
+  #endif
+..\ECU 2\pwm.h(12): warning:  #1-D: last line of file ends without a newline
+  #endif /* __PWM_H */
+APP\main.c(46): warning:  #223-D: function "PWM_Init" declared implicitly
+  		PWM_Init();
+APP\main.c(18): warning:  #177-D: variable "can_msg"  was declared but never referenced
+  static can_msg_t* can_msg = &can_msg_buf;
+APP\main.c(21): warning:  #177-D: variable "dht11_data"  was declared but never referenced
+  static DHT11_Data_t* dht11_data = &dht11_data_buf; // 指针指向该静态结构体
+APP\main.c: 7 warnings, 0 errors
+compiling can.c...
+can.c(55): warning:  #223-D: function "printf" declared implicitly
+  						printf("init error!\r\n");
+can.c(59): warning:  #223-D: function "printf" declared implicitly
+  					printf("init success!\r\n");
+can.c(92): warning:  #223-D: function "printf" declared implicitly
+  			printf("create can semaphore failed\r\n");
+can.c(113): warning:  #223-D: function "printf" declared implicitly
+  				printf("CAN ERROR!\r\n");
+can.c(133): warning:  #223-D: function "printf" declared implicitly
+  		printf("Before transmit: tx_ff=%d, tx_sfid=0x%lX, tx_dlen=%d, data=",
+can.c(145): warning:  #188-D: enumerated type mixed with another type
+      while (can_flag_get(
+AN0, CAN_FLAG_MTF0 + mail) == RESET);
+can.c(170): warning:  #223-D: function "printf" declared implicitly
+  				printf("CAN ERROR!\r\n");
+can.c(191): warning:  #223-D: function "printf" declared implicitly
+  				printf("error!\r\n");
+can.c: 8 warnings, 0 errors
+".\Objects\Project.axf" - 26 Error(s), 22 Warning(s).
+Target not created.
+Build Time Elapsed:  00:00:01

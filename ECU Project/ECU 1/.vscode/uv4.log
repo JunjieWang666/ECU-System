@@ -1,0 +1,21 @@
+*** Using Compiler 'V5.06 update 5 (build 528)', folder: 'E:\keil5 MDK\ARM\ARMCC\Bin'
+Build target 'Target 1'
+compiling uart.c...
+E:\QT\Tools\mingw1310_64\x86_64-w64-mingw32\include\_mingw_mac.h(306): warning:  #161-D: unrecognized #pragma
+  #pragma push_macro("__has_builtin")
+E:\QT\Tools\mingw1310_64\x86_64-w64-mingw32\include\_mingw_mac.h(384): warning:  #161-D: unrecognized #pragma
+  #pragma pop_macro("__has_builtin")
+E:\QT\Tools\mingw1310_64\x86_64-w64-mingw32\include\_mingw.h(271): error:  #35: #error directive: Only Win32 target is supported!
+  #error Only Win32 target is supported!
+uart.c: 2 warnings, 1 error
+compiling rtos.c...
+E:\QT\Tools\mingw1310_64\x86_64-w64-mingw32\include\_mingw_mac.h(306): warning:  #161-D: unrecognized #pragma
+  #pragma push_macro("__has_builtin")
+E:\QT\Tools\mingw1310_64\x86_64-w64-mingw32\include\_mingw_mac.h(384): warning:  #161-D: unrecognized #pragma
+  #pragma pop_macro("__has_builtin")
+E:\QT\Tools\mingw1310_64\x86_64-w64-mingw32\include\_mingw.h(271): error:  #35: #error directive: Only Win32 target is supported!
+  #error Only Win32 target is supported!
+rtos.c: 2 warnings, 1 error
+".\Objects\Project.axf" - 2 Error(s), 4 Warning(s).
+Target not created.
+Build Time Elapsed:  00:00:00

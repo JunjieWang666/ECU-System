@@ -1,0 +1,34 @@
+.\objects\dht11.o: dht11.c
+.\objects\dht11.o: dht11.h
+.\objects\dht11.o: .\CMSIS\gd32f10x.h
+.\objects\dht11.o: .\CMSIS\core_cm3.h
+.\objects\dht11.o: E:\keil5 MDK\ARM\ARMCC\Bin\..\include\stdint.h
+.\objects\dht11.o: .\CMSIS\core_cmInstr.h
+.\objects\dht11.o: .\CMSIS\core_cmFunc.h
+.\objects\dht11.o: .\CMSIS\system_gd32f10x.h
+.\objects\dht11.o: .\BSP\gd32f10x_libopt.h
+.\objects\dht11.o: .\Libary\Include\gd32f10x_fmc.h
+.\objects\dht11.o: .\CMSIS\gd32f10x.h
+.\objects\dht11.o: .\Libary\Include\gd32f10x_pmu.h
+.\objects\dht11.o: .\Libary\Include\gd32f10x_bkp.h
+.\objects\dht11.o: .\Libary\Include\gd32f10x_rcu.h
+.\objects\dht11.o: .\Libary\Include\gd32f10x_exti.h
+.\objects\dht11.o: .\Libary\Include\gd32f10x_gpio.h
+.\objects\dht11.o: .\Libary\Include\gd32f10x_crc.h
+.\objects\dht11.o: .\Libary\Include\gd32f10x_dma.h
+.\objects\dht11.o: .\Libary\Include\gd32f10x_dbg.h
+.\objects\dht11.o: .\Libary\Include\gd32f10x_adc.h
+.\objects\dht11.o: .\Libary\Include\gd32f10x_dac.h
+.\objects\dht11.o: .\Libary\Include\gd32f10x_fwdgt.h
+.\objects\dht11.o: .\Libary\Include\gd32f10x_wwdgt.h
+.\objects\dht11.o: .\Libary\Include\gd32f10x_rtc.h
+.\objects\dht11.o: .\Libary\Include\gd32f10x_timer.h
+.\objects\dht11.o: .\Libary\Include\gd32f10x_usart.h
+.\objects\dht11.o: .\Libary\Include\gd32f10x_i2c.h
+.\objects\dht11.o: .\Libary\Include\gd32f10x_spi.h
+.\objects\dht11.o: .\Libary\Include\gd32f10x_sdio.h
+.\objects\dht11.o: .\Libary\Include\gd32f10x_exmc.h
+.\objects\dht11.o: .\Libary\Include\gd32f10x_can.h
+.\objects\dht11.o: .\Libary\Include\gd32f10x_enet.h
+.\objects\dht11.o: E:\keil5 MDK\ARM\ARMCC\Bin\..\include\stdlib.h
+.\objects\dht11.o: .\Libary\Include\gd32f10x_misc.h
