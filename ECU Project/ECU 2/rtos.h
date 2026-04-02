@@ -4,10 +4,14 @@
 #include "task.h" 
 
 
-void led_blink_task(void *pvParameters);
-void Ultra_task(void *pvParameters);
-void rtos_task_init(void);
-void can_send_task(void *pvParameters);
 
+void rtos_task_init(void);
+
+
+void Semaphore_wait_task(void *arg);
+void dht11_send_task(void *arg);
+void ultra_send_task(void *arg);
+void dht11_send_task(void *arg);
+void ultra_send_task(void *arg);
 
 #endif

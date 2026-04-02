@@ -34,12 +34,4 @@
 .\objects\gd32f10x_it.o: .\Libary\Include\gd32f10x_misc.h
 .\objects\gd32f10x_it.o: .\APP\main.h
 .\objects\gd32f10x_it.o: BSP\systick.h
-.\objects\gd32f10x_it.o: .\FreeRtos\inc\FreeRTOS.h
-.\objects\gd32f10x_it.o: E:\keil5 MDK\ARM\ARMCC\Bin\..\include\stddef.h
-.\objects\gd32f10x_it.o: .\FreeRtos\FreeRTOSConfig.h
-.\objects\gd32f10x_it.o: .\FreeRtos\inc\projdefs.h
-.\objects\gd32f10x_it.o: .\FreeRtos\inc\portable.h
-.\objects\gd32f10x_it.o: .\FreeRtos\inc\deprecated_definitions.h
-.\objects\gd32f10x_it.o: .\FreeRtos\port\RVDS\ARM_CM3\portmacro.h
-.\objects\gd32f10x_it.o: .\FreeRtos\inc\mpu_wrappers.h
 .\objects\gd32f10x_it.o: ..\ECU 1\can.h

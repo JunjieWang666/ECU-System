@@ -22,6 +22,8 @@ typedef struct {
 // 预定义CAN ID（任务间约定）
 #define CAN_ID_DISTANCE 0x001
 #define CAN_ID_DHT11    0x002
+// ECU 状态切换报文 ID
+#define CAN_ID_STATE    0x003
 
 // 共享结构标志位
 #define CAN_FLAG_DISTANCE (1U<<0)

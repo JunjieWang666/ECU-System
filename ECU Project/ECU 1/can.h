@@ -22,5 +22,7 @@ uint8_t can_send_msg(can_msg_t* msg);
 uint8_t can_msg_receive(can_msg_t* msg);
 
 extern volatile uint8_t wjj;  
+// 全局接收缓冲（由中断写入，主循环读取）
+extern volatile can_msg_t can_msg_buf;
 
 #endif 

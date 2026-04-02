@@ -1,6 +1,9 @@
 #include "can.h"
 #include "gd32f10x_misc.h"
 
+// 全局接收缓冲，由 CAN 中断填充
+volatile can_msg_t can_msg_buf;
+
 static void CAN_GPIO_Init(void){
 		//使能时钟
 		rcu_periph_clock_enable(RCU_GPIOB);

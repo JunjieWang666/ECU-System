@@ -34,7 +34,6 @@ OF SUCH DAMAGE.
 #include "gd32f10x_it.h"
 #include "main.h"
 #include "systick.h"
-#include "FreeRTOS.h"
 #include "can.h"
 
 extern void xPortSysTickHandler( void );
@@ -109,14 +108,14 @@ void UsageFault_Handler(void)
     \param[out] none
     \retval     none
 */
-/*
+
 void SVC_Handler(void)
 {
     
     while(1){
     }
 }
-*/
+
 /*!
     \brief      this function handles DebugMon exception
     \param[in]  none
@@ -136,14 +135,14 @@ void DebugMon_Handler(void)
     \param[out] none
     \retval     none
 */
-/*
+
 void PendSV_Handler(void)
 {
     
     while(1){
     }
 }
-*/
+
 /*!
     \brief      this function handles SysTick exception
     \param[in]  none
@@ -152,25 +151,27 @@ void PendSV_Handler(void)
 */
 void SysTick_Handler(void)
 {
-    
-    //xPortSysTickHandler();
     delay_decrement();
 }
 void CAN0_RX1_IRQHandler(void){
-			
-			can_receive_message_struct can_rx_struct1;
-			can_struct_para_init(CAN_RX_MESSAGE_STRUCT,&can_rx_struct1);
-			can_message_receive(CAN0,CAN_FIFO1,&can_rx_struct1);
-			
-			can_fifo_release(CAN0, CAN_FIFO1);
-			if(can_rx_struct1.rx_sfid == 0x123 && can_rx_struct1.rx_ff == CAN_FF_STANDARD)
-			{
-						
-						wjj = 1;
-						
-			}
-			can_fifo_release(CAN0,CAN_FIFO1);
-			can_flag_clear(CAN0, CAN_FLAG_RFF1);
-			
+    can_receive_message_struct can_rx_struct1;
+    can_struct_para_init(CAN_RX_MESSAGE_STRUCT, &can_rx_struct1);
+    /* 从硬件 FIFO1 读取报文 */
+    can_message_receive(CAN0, CAN_FIFO1, &can_rx_struct1);
+    /* 释放 FIFO */
+    can_fifo_release(CAN0, CAN_FIFO1);
+
+    /* 将接收到的报文复制到全局缓冲区（注意长度上限为 8） */
+    can_msg_buf.data_len = can_rx_struct1.rx_dlen;
+    can_msg_buf.id = can_rx_struct1.rx_sfid;
+    for (uint8_t i = 0; i < can_rx_struct1.rx_dlen && i < 8; i++) {
+        can_msg_buf.data[i] = can_rx_struct1.rx_data[i];
+    }
+
+    /* 通知主循环有新报文 */
+    wjj = 1;
+
+    /* 清除接收标志 */
+    can_flag_clear(CAN0, CAN_FLAG_RFF1);
 
 }

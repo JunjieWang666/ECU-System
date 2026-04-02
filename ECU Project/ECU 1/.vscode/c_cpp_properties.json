@@ -11,9 +11,7 @@
                 "e:\\ECU\\ECU Project\\ECU 1\\FreeRtos\\inc",
                 "e:\\ECU\\ECU Project\\ECU 1\\FreeRtos\\port\\RVDS\\ARM_CM3",
                 "e:\\ECU\\ECU Project\\ECU 1",
-                "e:\\ECU\\ECU Project\\ECU 1\\Libary\\Source",
-                "e:\\ECU\\ECU Project\\ECU 1\\FreeRtos\\src",
-                "e:\\ECU\\ECU Project\\ECU 1\\FreeRtos\\port\\MemMang"
+                "e:\\ECU\\ECU Project\\ECU 1\\Libary\\Source"
             ],
             "defines": [
                 "USE_STDPERIPH_DRIVER",
