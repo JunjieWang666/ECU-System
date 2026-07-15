@@ -1,0 +1,521 @@
+OTA固件服务器配置与操作指南
+================================
+
+版本: 1.0
+适用系统: Windows 10/11, Linux (Ubuntu/Debian)
+服务器软件: Nginx
+目标设备: GD32F103C8T6 + ESP8266 (ESP-01S)
+Bootloader: AT命令模式 OTA
+
+
+目录
+----
+一、Nginx安装与基本配置
+二、固件目录结构
+三、固件与版本文件命名规范
+四、版本识别逻辑详解
+五、固件迭代更新操作流程
+六、固件版本回退操作
+七、故障排查
+八、安全注意事项
+九、配置参数速查表
+
+
+一、Nginx安装与基本配置
+-------------------------
+
+1.1 Windows平台
+
+  步骤1: 下载Nginx
+    访问 nginx.org -> Download -> 选择稳定版(Stable version)的Windows版本
+    解压到任意目录，如 C:\nginx\
+
+  步骤2: 启动Nginx
+    打开cmd或PowerShell:
+      cd C:\nginx
+      start nginx
+
+    验证: 打开浏览器访问 http://localhost
+    看到 "Welcome to nginx!" 页面即表示启动成功
+
+  步骤3: 停止/重载
+    停止: nginx -s stop
+    重载配置: nginx -s reload
+
+1.2 Linux平台
+
+  Ubuntu/Debian:
+    sudo apt update
+    sudo apt install nginx
+    sudo systemctl start nginx
+    sudo systemctl enable nginx    (开机自启)
+
+  验证: curl http://localhost
+
+1.3 Nginx配置文件位置
+
+  Windows: C:\nginx\conf\nginx.conf
+  Linux:   /etc/nginx/nginx.conf  或 /etc/nginx/sites-available/default
+
+1.4 最小OTA服务器配置
+
+  在nginx.conf的http块中添加或修改server块:
+
+  server {
+      listen       80;
+      server_name  localhost;
+
+      # 固件OTA目录（根据实际路径修改）
+      location /ota/ {
+          alias   C:/nginx/html/ota/;     # Windows路径
+          # alias /var/www/ota/;          # Linux路径
+
+          # 允许跨域（如果需要）
+          add_header Access-Control-Allow-Origin *;
+
+          # .bin文件MIME类型
+          types {
+              application/octet-stream bin;
+          }
+      }
+
+      # 默认网站根目录
+      location / {
+          root   html;
+          index  index.html index.htm;
+      }
+  }
+
+  配置后重载Nginx: nginx -s reload (Windows) / sudo systemctl reload nginx (Linux)
+
+1.5 防火墙配置
+
+  Windows:
+    控制面板 -> Windows Defender防火墙 -> 高级设置 ->
+    入站规则 -> 新建规则 -> 端口 -> TCP 80 -> 允许连接
+
+  Linux:
+    sudo ufw allow 80/tcp
+
+1.6 PC本机IP地址确认
+
+  Windows: 打开cmd -> ipconfig -> 找到IPv4地址 (如 192.168.3.14)
+  Linux:   ifconfig 或 ip addr show
+
+  该IP地址需要配置到Bootloader代码中的 OTA_SERVER_IP 宏。
+  Bootloader代码位置:
+    E:\ECU\ECU Project\Bootloader\APP\main.c
+    第48行: #define OTA_SERVER_IP "192.168.3.14"
+
+  注意: PC的IP地址需要与ESP8266在同一局域网段内（通常由同一WiFi路由器分配）。
+
+
+二、固件存放目录结构
+---------------------
+
+2.1 推荐目录布局
+
+  nginx_root/                    (Nginx根目录，通常为 nginx/html/)
+  └── ota/                       (OTA专用目录)
+      ├── firmware.bin           (固件文件，固定文件名)
+      ├── version.txt            (版本号文件，纯文本)
+      └── archive/               (历史版本归档目录，可选)
+          ├── firmware_v1.0.0.bin
+          ├── firmware_v1.1.0.bin
+          └── ...
+
+2.2 目录创建
+
+  Windows:
+    mkdir C:\nginx\html\ota
+    mkdir C:\nginx\html\ota\archive
+
+  Linux:
+    sudo mkdir -p /var/www/ota/archive
+    sudo chmod 755 /var/www/ota
+
+2.3 URL访问路径
+
+  Bootloader代码中定义的路径:
+    #define OTA_PATH        "/firmware.bin"     (固件文件URL路径)
+    #define OTA_VERSION_PATH "/version.txt"     (版本文件URL路径)
+
+  因为server块中配置了 location /ota/，所以实际的HTTP请求路径为:
+    http://<服务器IP>/ota/firmware.bin
+    http://<服务器IP>/ota/version.txt
+
+  对应Bootloader代码中的:
+    OTA_SERVER_IP = "192.168.3.14"
+    OTA_PATH = "/ota/firmware.bin"
+    OTA_VERSION_PATH = "/ota/version.txt"
+
+  注意: 如果Bootloader中OTA_PATH未包含/ota/前缀，需要在Nginx配置中
+  调整alias路径，或在根目录下放置固件文件。建议统一使用/ota/子目录。
+
+
+三、固件与版本文件命名规范
+---------------------------
+
+3.1 固件文件
+
+  文件名: firmware.bin (固定，不可改变)
+  格式:   原始二进制文件 (.bin)
+  来源:   Keil编译生成 -> 使用fromelf工具转换hex为bin
+
+  Keil中生成.bin文件的方法:
+    Options for Target -> User -> After Build/Rebuild -> Run #1:
+    填入: fromelf --bin --output=.\Objects\firmware.bin .\Objects\Project.axf
+
+  或使用命令行:
+    fromelf --bin --output=firmware.bin Project.axf
+
+3.2 版本号文件
+
+  文件名: version.txt (固定，不可改变)
+  格式:   纯文本文件，UTF-8编码（无BOM），仅包含版本号字符串
+  大小:   建议不超过32字节（与ota_flag_t.version[32]对应）
+
+3.3 版本号格式
+
+  推荐格式: v<主版本>.<次版本>.<修订号>
+  示例:
+    v1.0.0
+    v1.2.3
+    v2.0.0
+
+  也可使用简单格式:
+    v1.0
+    20260707
+
+  关键: version.txt内容的第一行(去除首尾空白)将与Flash中已存储的版本号
+  做字符串比较（使用strncmp），如果不同则触发OTA升级。
+
+3.4 版本号文件内容示例
+
+  version.txt 文件内容（一字不差）:
+  --------------------------------------------------
+  v1.0.2
+  --------------------------------------------------
+
+  注意: 文件最后不要有多余的换行或空格。Bootloader会自动去除首尾空白字符。
+
+
+四、版本识别逻辑详解
+---------------------
+
+4.1 完整流程
+
+  上电/复位
+      |
+      v
+  Bootloader启动 -> 读取Flash中OTA标志区(0x08003000)
+      |
+      v
+  获取magic字段 -> 验证是否等于0xA5A55A5A
+      |                    |
+      | 有效               | 无效(首次上电)
+      |                    v
+      |              初始化默认值:
+      |              run_partition=1 (APP1)
+      |              idle_partition=2 (APP2)
+      |              version="" (空)
+      |              boot_attempts=0
+      |                    |
+      v                    v
+  读取flag.version("v1.0.0"或空)
+      |
+      v
+  ESP8266初始化 -> WiFi连接
+      |
+      v
+  HTTP GET /ota/version.txt
+      |
+      |  成功                    |  失败
+      v                          v
+  获取服务器版本号            跳过OTA检查
+  (如 "v1.0.2")              直接跳转当前APP
+      |
+      v
+  strncmp(服务器版本, Flash中版本, 32)
+      |
+      |  不同 (有新版本)         |  相同
+      v                          v
+  触发OTA升级                 无更新，直接跳转APP
+  HTTP GET /ota/firmware.bin
+  -> 写入闲置分区
+  -> CRC32校验
+  -> 切换运行分区
+  -> 更新flag.version为服务器版本
+  -> 跳转到新固件
+
+4.2 版本比较规则
+
+  - 使用strncmp(服务器版本, flag.version, sizeof(flag.version))
+  - strncmp返回0表示字符串相同 -> 不升级
+  - strncmp返回非0表示不同 -> 触发升级
+  - 注意: 这是字符串比较而非数字比较，"v1.9.0"和"v1.10.0"的比较
+    结果取决于字母序。建议统一版本号的位数格式（如v1.09.0）。
+
+4.3 何时使用OTA升级
+
+  以下情况会触发OTA:
+  1. 服务器版本号与Flash中存储的版本号不同
+  2. 首次上电(Flash中version为空)且服务器版本号非空
+  3. 手动擦除Flash中的OTA标志区后复位
+
+  以下情况不会触发OTA:
+  1. 服务器版本号与Flash中版本号相同
+  2. WiFi连接失败（直接跳转当前APP）
+  3. 服务器不可达（超时后跳转当前APP）
+  4. version.txt获取失败（跳转当前APP）
+
+
+五、固件迭代更新操作流程
+-------------------------
+
+5.1 完整操作步骤
+
+  步骤1: 编译新固件
+    在Keil中打开ECU1工程（本MCU的OTA仅升级ECU1固件）
+    确认版本号宏定义已更新（如 #define FW_VERSION "v1.0.2"）
+    编译: Project -> Build Target
+    确保 0 Error(s), 0 Warning(s)
+
+  步骤2: 生成.bin文件
+    在Keil中: Options for Target -> User -> After Build
+    或命令行: fromelf --bin --output=firmware.bin Project.axf
+
+  步骤3: 准备服务器文件
+    a. 将编译生成的firmware.bin复制到Nginx OTA目录
+       Windows: copy firmware.bin C:\nginx\html\ota\
+       Linux:   cp firmware.bin /var/www/ota/
+
+    b. 编辑version.txt，写入新版本号
+       Windows: echo v1.0.2 > C:\nginx\html\ota\version.txt
+       Linux:   echo "v1.0.2" > /var/www/ota/version.txt
+
+    c. 验证文件:
+       浏览器访问 http://localhost/ota/version.txt -> 应显示版本号
+       浏览器访问 http://localhost/ota/firmware.bin -> 应触发下载
+
+  步骤4: 确认Nginx运行
+    Windows: tasklist | findstr nginx
+    Linux:   systemctl status nginx
+
+  步骤5: 触发设备OTA
+    方法A: 复位MCU（按RESET键或重新上电）
+    方法B: 通过串口发送复位命令（如果APP实现了该功能）
+    方法C: 通过CAN发送复位命令（如果APP实现了该功能）
+
+  步骤6: 观察升级过程
+    通过串口工具(PuTTY/TeraTerm, 115200 8N1)连接USART0
+    应看到以下日志序列:
+      [BOOT] ===== Bootloader Start =====
+      [INFO] run_partition=1, idle_partition=2, version=v1.0.0
+      [ESP] Initializing ESP8266...
+      [OK] WiFi connected
+      [OTA] Checking server version...
+      [OK] Server version: v1.0.2
+      [OTA] New version detected, starting OTA update...
+      [OTA] HTTP download starting...
+      [INFO] Firmware size: 28564 bytes
+      [FLASH] Erasing target partition...
+      [OK] Flash erase complete
+      [OTA] Receiving firmware body...
+      [OK] Download OK: 28564 bytes, CRC32=0xA1B2C3D4
+      [OTA] Switching partition...
+      [OK] OTA flag written successfully
+      [BOOT] Jumping to new APP at 0x08009000...
+
+  步骤7: 验证升级成功
+    设备启动后，通过串口查看ECU1的启动日志:
+      [INFO] ===== ECU1 Start =====
+    LED(PA1)开始心跳闪烁
+    通过CAN报文确认ECU1工作正常
+
+5.2 升级失败时的处理
+
+  情况A: WiFi连接失败
+    日志: [FAIL] WiFi join failed
+    LED: PA4闪3次
+    设备行为: 自动跳转到当前运行的旧版APP
+    处理: 检查WiFi密码、路由器状态、ESP8266天线连接
+
+  情况B: 固件下载中断
+    日志: [FAIL] +IPD timeout during body receive
+    LED: PA4慢闪
+    设备行为: 保持当前分区不变，跳转旧APP
+    处理: 检查网络稳定性、Nginx服务器是否运行、重试
+
+  情况C: 固件CRC校验不匹配
+    日志: (下载完成后输出的CRC32与预期不一致时)
+    LED: PA4慢闪
+    设备行为: 不切换分区，保持旧APP
+    处理: 重新编译生成.bin文件、检查文件传输是否完整
+
+  情况D: OTA标志写入失败
+    日志: [FAIL] OTA flag write FAILED after 3 retries!
+    LED: PA4常亮
+    设备行为: 保持旧分区运行(安全模式)
+    处理: 检查MCU供电电压、复位后重试
+
+
+六、固件版本回退操作
+---------------------
+
+6.1 方法一: 通过version.txt回退
+
+  将version.txt内容改为旧版本号 -> 设备复位后识别为"新版本" -> 下载旧固件
+
+  步骤:
+    1. 将archive/中的旧固件重命名为firmware.bin，覆盖当前文件
+    2. 修改version.txt为旧版本号
+    3. 复位设备
+
+  注意: 版本号需要是设备Flash中未记录过的（从未用过的版本号也可以），
+  只要与当前flag.version不同，就会触发OTA。
+
+6.2 方法二: 自动回退(boot_attempts机制)
+
+  如果新固件有严重Bug导致连续3次启动失败(每次复位Bootloader计数+1):
+    第1次启动: boot_attempts = 1 -> 跳转新APP -> 崩溃
+    第2次启动: boot_attempts = 2 -> 跳转新APP -> 崩溃
+    第3次启动: boot_attempts = 3 -> 触发回滚 -> 切换到旧的闲置分区
+
+  回滚日志:
+    [WARN] Max boot attempts reached! Rolling back...
+    [WARN] Rolled back to partition 1 at 0x08003100
+
+  此机制不需人工干预，设备自动恢复到上一个可用的固件版本。
+
+  限制: 每次成功OTA后boot_attempts清零。如果两个分区都损坏，
+  系统会停留在Bootloader中等待OTA恢复（通过LED/串口指示）。
+
+6.3 方法三: 手动擦除OTA标志区
+
+  使用J-Link/SWD工具擦除0x08003000处的256字节:
+    在J-Link Commander中:
+      erase 0x08003000,0x100
+
+  擦除后复位，Bootloader检测到magic无效，重新初始化为默认值
+  (run=APP1, idle=APP2, version="")，服务器上任何版本都会触发OTA。
+
+
+七、故障排查
+-------------
+
+7.1 设备收不到版本信息
+
+  可能原因:
+  - Nginx未启动或端口被占用
+    检查: tasklist | findstr nginx (Windows) / systemctl status nginx (Linux)
+  - PC防火墙阻止了80端口
+    检查: 临时关闭防火墙测试
+  - WiFi模块未连接或IP配置错误
+    检查: 串口日志中WiFi连接状态
+  - version.txt文件路径不对
+    验证: 浏览器访问 http://<PC_IP>/ota/version.txt
+
+7.2 HTTP 404错误
+
+  日志: [FAIL] HTTP status=404, expected 200
+  原因: Nginx未找到version.txt或firmware.bin
+  解决:
+    - 确认文件在正确的目录中
+    - 检查Nginx配置中的alias/root路径
+    - 检查文件名大小写（Windows不区分，Linux区分）
+    - 查看Nginx error.log:
+      Windows: C:\nginx\logs\error.log
+      Linux:   /var/log/nginx/error.log
+
+7.3 固件下载后无法启动
+
+  可能原因:
+  - .bin文件不是从hex正确转换的（地址信息丢失）
+    检查: .bin文件大小是否合理（应约28KB）
+  - 分区地址配置错误
+    检查: Keil工程的IROM起始地址
+  - 编译优化选项导致代码异常
+    尝试: 改用-O1或-O0编译测试
+
+7.4 ESP8266无响应
+
+  日志: [FAIL] ESP8266 not responding
+  原因:
+  - ESP8266未上电或连接不良
+  - ESP固件异常
+  - 串口波特率不匹配(应为115200)
+  - ESP处于透传模式(AT命令被当作数据)
+  解决:
+  - 检查ESP8266的VCC(3.3V)、GND、TX、RX连接
+  - Bootloader已在初始化时发送"+++"退出透传模式
+  - 尝试给ESP8266手动重新烧录AT固件
+
+7.5 下载到一半中断
+
+  日志: [FAIL] +IPD timeout
+  原因: WiFi信号弱、服务器连接超时、ESP缓冲区溢出
+  解决:
+  - 将ESP8266靠近WiFi路由器
+  - 减小固件大小或将大固件分片下载(需修改代码)
+  - 检查Nginx keepalive_timeout设置（建议设为60s以上）
+
+
+八、安全注意事项
+----------------
+
+8.1 网络安全
+
+  当前方案中，固件通过HTTP明文传输，没有加密和签名验证。
+  CRC32仅用于检测随机数据传输错误，无法防止恶意篡改。
+
+  安全风险:
+  - 同一WiFi网络中的攻击者可截获并替换固件
+  - CRC32可被轻松伪造
+
+  改进建议(教学实验场景不作必须):
+  - 使用HTTPS代替HTTP（ESP8266 AT固件可能不支持TLS）
+  - 在固件中嵌入HMAC-SHA256签名，Bootloader验证签名后再执行
+  - 更换支持TLS的WiFi模块（如ESP32）
+  - 生产环境建议外接安全认证芯片(如ATECC608A)
+
+8.2 固件完整性
+
+  Bootloader当前使用CRC32增量校验固件完整性。
+  如果CRC32计算值与预期不符（理论上应该一致，因为CRC是在下载过程中计算），
+  请检查:
+  - 串口数据传输是否有误码（几乎不可能，TCP有16位校验和）
+  - Flash写入是否正确（极低概率，但GD32的Flash写入有硬件校验）
+
+8.3 版本号管理
+
+  - version.txt内容不要包含换行和多余空格
+  - 版本号建议使用ASCII可打印字符
+  - 版本号长度不超过31字符（受ota_flag_t.version[32]限制）
+  - 避免使用仅靠数字编号（如1, 2, 3...），容易混淆
+
+
+九、配置参数速查表
+-------------------
+
+Bootloader代码配置 (main.c):
+  WIFI_SSID:       "HUAWEI-91B1D1"    (WiFi名称)
+  WIFI_PASS:       "wjj20051221"       (WiFi密码)
+  OTA_SERVER_IP:   "192.168.3.14"      (Nginx服务器IP)
+  OTA_SERVER_PORT: 80                  (HTTP端口)
+  OTA_PATH:        "/ota/firmware.bin" (固件URL路径)
+  OTA_VERSION_PATH:"/ota/version.txt"  (版本文件URL路径)
+
+Nginx配置:
+  监听端口:        80
+  OTA目录(Windows): C:\nginx\html\ota\
+  OTA目录(Linux):   /var/www/ota/
+  MIME类型:         .bin -> application/octet-stream
+
+文件清单:
+  firmware.bin:    二进制固件文件（Keil hex -> fromelf转bin）
+  version.txt:     纯文本版本号文件（UTF-8, 无BOM, 不超过32字节）
+
+服务器URL验证:
+  http://<IP>/ota/version.txt    -> 浏览器访问应显示版本号
+  http://<IP>/ota/firmware.bin   -> 浏览器应触发文件下载

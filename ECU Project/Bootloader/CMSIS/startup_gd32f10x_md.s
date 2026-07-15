@@ -38,7 +38,13 @@
 ;   <o> Stack Size (in Bytes) <0x0-0xFFFFFFFF:8>
 ; </h>
 
-Stack_Size          EQU     0x00000800
+; 【修复说明 - 栈溢出漏洞】
+; 原Stack_Size=0x800(2048字节), 但esp_http_download_to_flash中
+; header_buf[2048]等大缓冲区叠加后Max Stack Usage达5248字节,
+; 栈溢出覆盖.bss段可能导致HardFault甚至变砖。
+; 修复：减小函数内缓冲区 + Stack_Size增至0xC00(3072字节).
+; 详见main.c中相关注释.
+Stack_Size          EQU     0x00000C00
 
                     AREA    STACK, NOINIT, READWRITE, ALIGN = 3
 Stack_Mem           SPACE   Stack_Size

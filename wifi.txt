@@ -1,0 +1,243 @@
+#include wifi.h
+
+
+void Debug_Printf(char fmt, ...)
+{
+	if(uart1_sending == 1) {return ;}
+  char buf[256] = {0};
+  va_list args;
+  va_start(args, fmt);
+  vsnprintf(buf, sizeof(buf)-1, fmt, args);
+  va_end(args);
+  
+	分段发送+缩短超时时间（避免卡死）
+  uint16_t len = strlen(buf);
+  uint16_t sent = 0;
+   每次发32字节，超时10ms，避免单次发送过长阻塞  细讲！值得说！
+  while(sent  len)
+  {
+    uint16_t send_len = (len - sent)  32  32  (len - sent);
+     发送数据，超时10ms（原100ms太长，容易卡死）
+    HAL_UART_Transmit(DEBUG_USART, (uint8_t)(buf+sent), send_len,10);
+    sent += send_len;
+     短暂延时，给串口缓冲时间
+    HAL_Delay(1);
+  }
+	
+}
+
+
+
+ 辅助函数2：发送AT指令并等待响应（核心复用） 
+ 
+  参数：
+    cmd：要发送的AT指令（如ATrn）
+    resp：期望的响应（如OK）
+    timeout：超时时间（ms）
+  返回值：0=失败，1=成功
+ 
+uint8_t ESP8266_SendATCmd(uint8_t cmd, const uint8_t resp, uint32_t timeout)
+{
+	  重启UART2中断接收（必须！否则中断不会触发）
+    HAL_UART_Receive_IT(ESP8266_USART,&uart2_rx_byte, 1);
+	
+    1. 发送前重置中断接收状态（关键：避免旧数据干扰）
+    __HAL_UART_CLEAR_FLAG(ESP8266_USART, UART_FLAG_RXNE);  清空串口接收标志
+    memset(uart2_rx_buf, 0, UART_RX_BUF_SIZE);         清空接收缓冲区
+    uart2_rx_len = 0;                                      接收长度归0
+    uart2_rx_complete = 0;                                 接收完成标志归0
+    
+    memset(recv_data, 0, UART_RX_BUF_SIZE);
+		if(resp == NULL)
+		{
+			 HAL_UART_Transmit(&huart1, (uint8_t)ERROR ! NO RESP!rn, strlen(ERROR ! NO RESP!rn), 100);
+		}
+		if(resp != NULL)
+    {
+         字符串拷贝，限制长度避免溢出（32-1留1字节给结束符）
+        strncpy((char)recv_data, (char)resp, UART_RX_BUF_SIZE - 1);
+				Debug_Printf(Copied to recv_data%srn, recv_data);
+			   HAL_UART_Transmit(&huart1,(uint8_t)copy recv!rn,strlen(copy recv!rn),100);
+    }
+
+  发送AT指令到ESP8266（UART2）
+  HAL_UART_Transmit(ESP8266_USART,cmd, strlen((char)cmd), 100);
+  Debug_Printf(Send ML %srn, cmd); 
+
+		 等待时每1秒打印一次
+		uint32_t tick_start = HAL_GetTick();
+		uint32_t last_print_tick = tick_start; 记录上次打印的时间，初始化为开始时间
+    while((HAL_GetTick() - tick_start)  timeout && !uart2_rx_complete)  0
+    {
+      vTaskDelay(pdMS_TO_TICKS(200));
+			 关键：判断是否达到3秒（3000ms）打印间隔
+			if((HAL_GetTick() - last_print_tick) = 3000)
+			{
+					HAL_UART_Transmit(&huart1, (uint8_t)waiting...rn, strlen(waiting...rn), 1000);
+					last_print_tick = HAL_GetTick();  更新上次打印时间，重置间隔
+			}
+       HAL_UART_Transmit(&huart1, (uint8_t)waiting...rn, strlen(waiting...rn), 1000);
+    }
+
+    if(uart2_rx_complete == 1 )1
+    {
+      HAL_UART_Transmit(&huart1, (uint8_t)success recv!rn, strlen(success recv!rn), 1000);
+			return 1;
+    }
+    else 
+    {
+      HAL_UART_Transmit(&huart1, (uint8_t)timeout!rn, strlen(timeout!rn), 1000);
+			return 0;
+    }
+}
+
+ ESP8266初始化：STA模式+TCP Client+透传 
+uint8_t ESP8266_Init(void)
+{
+  uint8_t retry_cnt = 0;
+  char cmd_buf[128] = {0};   Buffer for splicing AT commands
+
+   Step 1 Power-on delay to let ESP8266 complete startup (mandatory) 
+  Debug_Printf(===== Start initializing ESP8266 =====rn);
+	
+	 步骤1：模块上电延时（先打印，再延时）
+  Debug_Printf(Step 1 Wait for ESP8266 power on...rn);
+   osDelay(1000); Module needs time to power on, cannot be omitted
+	Debug_Printf(Step 1 delay done! Ready for Step2..rn);  新增：验证延时是否完成
+	
+   Step 2 Test AT command (check if module is online, retry up to 3 times) 
+	   步骤2：测试模块是否在线（发送AT指令）
+  Debug_Printf(Step 2 Send AT command to test module...rn);
+  retry_cnt = 0;
+  while(retry_cnt  3)
+  {
+    if(ESP8266_SendATCmd((uint8_t)ATrn, (uint8_t)OK, 5000) == 1)
+    {
+      break;   Success, exit retry loop
+    }
+    retry_cnt++;
+    vTaskDelay(pdMS_TO_TICKS(500));   Retry interval
+  }
+  if(retry_cnt = 3)
+  {
+    Debug_Printf(ESP8266 module no response, check hardware connection!n);
+    return 0;   Initialization failed
+  }
+
+   Step 3 Disable echo (ATE0) to reduce data interference 
+	  步骤3：关闭回显
+  Debug_Printf(Step 3 Close echo (ATE0)...rn);
+  if(ESP8266_SendATCmd((uint8_t)ATE0rn, (uint8_t)OK, 1000) == 0)
+  {
+    Debug_Printf(Failed to disable echo, but continue execution...n);
+  }
+
+   Step 4 Set STA mode (CWMODE=1) 
+	   步骤4：设置AP模式
+  Debug_Printf(Step 4 Set AP mode (CWMODE=2)...rn);
+  if(ESP8266_SendATCmd((uint8_t)AT+CWMODE=2rn, (uint8_t)OK, 1000) == 0)
+  {
+    Debug_Printf(Failed to set AP mode!n);
+    return 0;
+  }
+
+   Step 5 Connect to router (CWJAP), retry up to 3 times 
+	  步骤5：连接WiFi
+   Debug_Printf(Step 5 Configure STA parameters (SSID %s)...rn, WIFI_SSID );
+  retry_cnt = 0;
+  while(retry_cnt  3)
+  {
+     Splice router connection command AT+CWJAP=SSID,passwordrn
+    sprintf(cmd_buf, AT+CWJAP=%s,%srn, WIFI_SSID,WIFI_PWD);
+		 sprintf(cmd_buf, AT+CWSAP=%s,%s,%d,%drn, 
+          ESP8266_AP_SSID, ESP8266_AP_PWD, ESP8266_AP_CHAN, ESP8266_AP_ENCRYPT);
+    if(ESP8266_SendATCmd((uint8_t)cmd_buf, (uint8_t)OK, 3000) == 1)
+    {
+       Wait to get IP (optional, confirm connection success)
+      vTaskDelay(pdMS_TO_TICKS(1000));
+			
+			if(ESP8266_SendATCmd((uint8_t)AT+CIFSRrn,(uint8_t)APIP, 2000) == 1)
+			{
+				Debug_Printf(AP IP obtained successfully!rn);
+			}
+			
+      ESP8266_SendATCmd((uint8_t)AT+CIFSRrn, (uint8_t)STAIP, 1000);
+      break;
+    }
+    retry_cnt++;
+    vTaskDelay(pdMS_TO_TICKS(1000));
+  }
+  if(retry_cnt = 3)
+  {
+    Debug_Printf(Failed to connect to router! Check SSIDpassword or module signaln);
+    return 0;
+  }
+
+	
+	
+    Step 6 Establish TCP connection (connect to mobile TCP server) 
+	  步骤6：连接TCP服务器
+   Debug_Printf(Step 6 Set TCP server (port %d)...rn, PHONE_PORT);
+  retry_cnt = 0;
+	 1. 多连接
+	
+	if(ESP8266_SendATCmd((uint8_t)AT+CIPMUXrn, (uint8_t)1, 2000) == 1)
+{
+    Debug_Printf(CIPMUX is already 1 (multi-connection mode)rn);
+}
+else if(ESP8266_SendATCmd((uint8_t)AT+CIPMUX=1rn, (uint8_t)OK, 2000) == 0)
+	{
+			Debug_Printf(Failed to start DLJ !n);
+	}
+ 
+	
+   2. 启动TCP服务器（端口PHONE_PORT）
+  sprintf(cmd_buf, AT+CIPSERVER=1,%drn, PHONE_PORT);
+  if(ESP8266_SendATCmd((uint8_t)cmd_buf, (uint8_t)OK, 3000) == 0)
+  {
+    Debug_Printf(Failed to start TCP server!n);
+    return 0;
+  }
+	
+  while(retry_cnt  3)
+  {
+     Splice TCP connection command AT+CIPSTART=TCP,mobile IP,portrn
+    sprintf(cmd_buf, AT+CIPSTART=TCP,%s,%drn, PHONE_IP, PHONE_PORT);
+    if(ESP8266_SendATCmd((uint8_t)cmd_buf, (uint8_t)CONNECT, 2000) == 1)
+    {
+      break;
+    }
+    retry_cnt++;
+    vTaskDelay(pdMS_TO_TICKS(1000));
+  }
+  if(retry_cnt = 3)
+  {
+    Debug_Printf(Failed to connect to mobile TCP server! Check mobile IPport or if server is runningn);
+    return 0;
+  }
+	
+
+  
+	 Step 7 Enable transparent transmission mode (data forward directly, no need to send CIPSEND every time) 
+  
+	Debug_Printf(Step 7 Enable transparent transmission...n);
+	if(ESP8266_SendATCmd((uint8_t)AT+CIPMODE=1rn, (uint8_t)OK, 1000) == 0)
+  {
+    Debug_Printf(Failed to set transparent transmission mode!n);
+    return 0;
+  }
+	
+	
+   Start transparent transmission (after sending AT+CIPSEND, subsequent data is forwarded directly)
+  ESP8266_SendATCmd((uint8_t)AT+CIPSENDrn, (uint8_t), 1000);
+
+   Initialization completed 
+  Debug_Printf(===== ESP8266 AP mode initialization succeeded! =====rn);
+	isConnected = 1;
+  Debug_Printf(STA Info SSID=%s, PWD=%s, TCP Server=192.168.4.1%dn, 
+               WIFI_SSID , WIFI_PWD , PHONE_PORT);
+							 
+  return 1;
+	
+}
+

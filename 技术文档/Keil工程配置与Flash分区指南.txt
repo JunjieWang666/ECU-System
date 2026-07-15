@@ -1,0 +1,321 @@
+Keil工程配置与Flash分区指南
+================================
+
+版本: 2.0 (Bootloader扩容至12KB)
+适用MCU: GD32F103C8T6 (64KB Flash, 20KB SRAM)
+工程: Bootloader / ECU1 / ECU2(独立MCU)
+
+目录
+----
+一、Flash分区总览
+二、Bootloader工程配置
+三、ECU1(APP1)工程配置
+四、ECU2工程配置（独立MCU）
+五、Scatter文件详解
+六、常见配置错误与故障排查
+七、验证方法
+八、参数速查表
+
+
+一、Flash分区总览
+-----------------
+
+GD32F103C8T6 内部Flash共计64KB，SRAM共计20KB。
+
+分区地址映射表:
+
+  分区名称        起始地址        结束地址        大小        用途
+  ----------------------------------------------------------------------------
+  Bootloader      0x08000000      0x08002FFF      12KB        Bootloader固件
+  OTA_Flag        0x08003000      0x080030FF      256字节     OTA标志区(双分区信息)
+  APP1(ECU1)      0x08003100      0x08008FFF      约24KB      ECU1当前运行固件
+  APP2(ECU1备份)  0x08009000      0x0800FFFF      约28KB      ECU1旧版备份固件(OTA下载目标)
+
+  * 注: ECU2是另一颗独立MCU，有自己的64KB Flash(0x08000000起)，
+    不在本MCU的分区表中。此处APP2是ECU1固件的双分区备份，
+    OTA升级时新固件下载到APP2，验证通过后切换运行/备份角色。
+
+SRAM布局 (20KB):
+
+  区域             起始地址        结束地址        大小
+  -----------------------------------------------------------
+  RW+ZI数据        0x20000000      0x20004FFF      20KB
+  (含全局变量、堆、栈)
+
+
+分区示意图:
+
+  0x08000000 +----------------------------+
+             | Bootloader (12KB)          |
+  0x08003000 +----------------------------+
+             | OTA_Flag (256B)            |
+  0x08003100 +----------------------------+
+             | ECU1当前固件 APP1 (~24KB)   |
+  0x08009000 +----------------------------+
+             | ECU1备份固件 APP2 (~28KB)   |
+  0x08010000 +----------------------------+
+
+
+二、Bootloader工程配置
+-----------------------
+
+工程路径: E:\ECU\ECU Project\Bootloader\Project.uvproj
+
+2.1 Target配置 (Target Options -> Target标签页)
+
+  项目            设置值
+  -------------------------------------------
+  Xtal (MHz)      8.0
+  Operating System None
+  Read/Only Memory Areas:
+    IROM1: Start=0x08000000  Size=0x3000
+    IROM2: (不勾选)
+  Read/Write Memory Areas:
+    IRAM1: Start=0x20000000  Size=0x5000
+    IRAM2: (不勾选)
+
+  重要: IROM1 Size必须严格设置为0x3000(12KB)，不能更大。
+  如果设置超出12KB，会覆盖0x08003000处的OTA_Flag区，
+  导致分区信息损坏、APP1无法启动。
+
+2.2 Linker配置 (Target Options -> Linker标签页)
+
+  勾选 "Use Memory Layout from Target Dialog"
+  或使用Scatter File: Objects\Project.sct
+
+  Scatter文件内容 (Project.sct):
+  --------------------------------------------------
+  LR_IROM1 0x08000000 0x00003000  {
+    ER_IROM1 0x08000000 0x00003000  {
+     *.o (RESET, +First)
+     *(InRoot$$Sections)
+     .ANY (+RO)
+    }
+    RW_IRAM1 0x20000000 0x00005000  {
+     .ANY (+RW +ZI)
+    }
+  }
+  --------------------------------------------------
+
+2.3 Debug配置
+
+  根据调试器选择: J-Link / ST-Link / CMSIS-DAP
+  Port: SW
+  Speed: 1MHz (推荐，稳定后可提高)
+
+2.4 编译选项说明
+
+  - 必须使用Medium-density启动文件: startup_gd32f10x_md.s
+  - 预处理器定义中确保有: GD32F10X_MD
+  - Optimization: -O2 或 -Os (代码体积优化)
+  - Microlib: 可以勾选以减小代码体积
+
+
+三、ECU1(APP1)工程配置
+----------------------------
+
+工程路径: E:\ECU\ECU Project\ECU 1\Project.uvproj
+
+3.1 Target配置
+
+  项目            设置值
+  -------------------------------------------
+  IROM1: Start=0x08003100  Size=0x5F00
+  IRAM1: Start=0x20000000  Size=0x5000
+
+  重要说明:
+  - IROM1起始地址0x08003100 = OTA_Flag区之后，避开了Bootloader(12KB)和OTA标志区
+  - IROM1 Size=0x5F00(24320字节) = APP1最大可用空间
+
+3.2 中断向量表偏移
+
+  ECU1的main.c中必须设置中断向量表偏移:
+    SCB->VTOR = 0x08003100;
+
+  这行代码必须在main()函数开头、任何中断使能之前执行。
+  如果不设置SCB->VTOR:
+  - CAN中断将跳转到Bootloader的向量表(0x08000000)
+  - 导致CAN通信失败，但无明显报错，难以排查
+
+3.3 Scatter文件内容 (Project.sct):
+
+  LR_IROM1 0x08003100 0x00005F00  {
+    ER_IROM1 0x08003100 0x00005F00  {
+     *.o (RESET, +First)
+     *(InRoot$$Sections)
+     .ANY (+RO)
+    }
+    RW_IRAM1 0x20000000 0x00005000  {
+     .ANY (+RW +ZI)
+    }
+  }
+
+
+四、ECU2工程配置（独立MCU，另一颗芯片）
+------------------------------------------
+
+工程路径: E:\ECU\ECU Project\ECU 2\Project.uvproj
+
+ECU2是独立MCU，有自己的64KB Flash，不从本MCU的Flash分区间分配空间。
+
+4.1 Target配置
+
+  项目            设置值
+  -------------------------------------------
+  IROM1: Start=0x08000000  Size=0x10000
+  IRAM1: Start=0x20000000  Size=0x5000
+
+  ECU2独立MCU，使用完整的64KB Flash (0x08000000-0x0800FFFF)。
+  SCB->VTOR = 0x08000000 (默认，无需额外设置)。
+
+4.2 FreeRTOS栈配置
+
+  ECU2使用FreeRTOS，任务栈在FreeRTOSConfig.h中定义，
+  不占用startup文件中的Stack_Size（该栈仅用于main函数和ISR）。
+
+
+五、Scatter文件详解
+--------------------
+
+5.1 Scatter文件语法
+
+  LR_IROM1 起始地址 大小 {     -- Load Region (加载区)
+    ER_IROM1 起始地址 大小 {   -- Execution Region (执行区)
+      *.o (RESET, +First)     -- 中断向量表放在最前面
+      *(InRoot$$Sections)     -- 库函数的根区段
+      .ANY (+RO)              -- 所有只读数据(代码+常量)
+    }
+    RW_IRAM1 起始地址 大小 {   -- RW数据区
+      .ANY (+RW +ZI)          -- 已初始化和未初始化全局变量
+    }
+  }
+
+5.2 各工程Scatter文件参数汇总
+
+  工程        ER_IROM起始    ER_IROM大小    RW_IRAM起始    RW_IRAM大小
+  --------------------------------------------------------------------
+  Bootloader  0x08000000     0x00003000     0x20000000     0x00005000
+  ECU1(APP1)  0x08003100     0x00005F00     0x20000000     0x00005000
+  ECU2        0x08000000     0x00010000     0x20000000     0x00005000 (独立MCU)
+
+5.3 为什么三个工程使用相同的IRAM范围
+
+  Bootloader和APP不会同时运行（Bootloader跳转到APP后自身不再活跃），
+  因此它们可以共享同一段SRAM(0x20000000-0x20004FFF)。
+  Bootloader的栈和全局变量在跳转前不再使用，APP可以自由覆盖。
+
+
+六、常见配置错误与故障排查
+-----------------------------
+
+6.1 错误: IROM1起始地址设为0x08000000 (APP工程)
+
+  现象: 烧录APP后Bootloader被覆盖，MCU上电直接进入APP，
+        OTA升级功能完全失效。
+  解决: APP工程的IROM1起始地址必须避开Bootloader区域。
+        ECU1(APP1)=0x08003100, APP2(备份)=0x08009000。
+        ECU2是独立MCU，不需修改。
+  检测: 编译后查看.map文件的第一行"Load Region LR_IROM1"，
+        确认起始地址正确。
+
+6.2 错误: IROM Size设置超出分区大小
+
+  现象: 编译通过，但烧录后的固件可能覆盖下一个分区。
+        例如ECU1的Size设置为0x8000(32KB)，会覆盖到0x0800A100，
+        超出APP1的0x08003100-0x08008FFF范围，覆盖了APP2的前部。
+  解决: 严格按分区表中定义的大小设置。
+  检测: 编译后查看.map文件中ER_IROM1的最后一个地址，
+        确认不超过分区结束地址。
+
+6.3 错误: 未设置SCB->VTOR (APP工程)
+
+  现象: CAN中断不响应；SysTick不工作；各种中断异常。
+        此问题尤其隐蔽，因为main()中的代码正常运行，
+        只有中断服务程序受影响。
+  解决: 在main()开头添加 SCB->VTOR = 0x08003100; (ECU1,本MCU)
+        ECU2是独立MCU，SCB->VTOR使用默认值0x08000000，无需修改。
+  检测: 在调试器中检查SCB->VTOR寄存器值，应与APP起始地址一致。
+
+6.4 错误: IRAM地址未设为0x20000000
+
+  现象: 上电后立即进入HardFault。因为Cortex-M3的中断向量表
+        第0项(初始MSP)指向SRAM，如果地址不对栈指针错误。
+  解决: IRAM1必须设为 Start=0x20000000 Size=0x5000。
+  注意: GD32F103C8T6的SRAM仅20KB(0x5000)，
+        Size不能超过0x5000。
+
+6.5 错误: Stack_Size设置过小
+
+  现象: 某些深层函数调用时突然HardFault，操作Flash/ESP通信后复现。
+        串口输出乱码或缺失，全局变量值被意外改变。
+  原因: 栈溢出覆盖了.bss段或堆区。
+  解决: Bootloader已将Stack_Size从0x800增加到0xC00(3072字节)。
+        如果仍有栈溢出，可在.map文件中查找"Maximum Stack Usage"信息
+        来评估需要的栈大小。
+
+6.6 错误: Bootloader和APP的烧录顺序不对
+
+  现象: 先烧APP后烧Bootloader，APP被覆盖。
+        或烧录时未按hex文件的起始地址分别写入。
+  解决: 使用J-Flash等工具时，分别加载Bootloader和APP的hex文件，
+        每个hex文件自带地址信息，按顺序烧录即可。
+        如果使用合并的hex文件（手动拼接），确保地址不重叠。
+
+
+七、验证方法
+-----------
+
+7.1 编译验证
+
+  1. 在Keil中分别编译三个工程 (Project -> Build Target)
+  2. 确认Build Output窗口显示 "0 Error(s), 0 Warning(s)"
+  3. 打开Objects目录中的.map文件，检查:
+     a. "Load Region LR_IROM1" 的起始地址和大小
+     b. "Execution Region ER_IROM1" 的Base和Size
+     c. 最后一个代码地址不超过分区结束地址
+  4. 对于Bootloader，检查ER_IROM1的Size不超过0x3000
+
+7.2 烧录验证
+
+  1. 先烧录Bootloader (0x08000000)
+  2. 再烧录ECU1 (0x08003100)
+  3. 上电后串口输出Bootloader启动日志
+  4. Bootloader正确跳转到ECU1
+  5. ECU1开始正常运行（通过串口日志确认）
+
+7.3 运行时验证
+
+  1. 通过串口工具(PuTTY/TeraTerm)连接USART0(PA9/PA10, 115200 8N1)
+  2. 上电后应看到完整的Bootloader日志流程
+  3. Bootloader跳转后应看到ECU1的启动日志
+  4. 收到CAN报文后应看到解析和应答日志
+
+
+八、参数速查表
+--------------
+
+MCU参数:
+  MCU型号:       GD32F103C8T6
+  内核:          Cortex-M3 @72MHz
+  Flash总大小:   64KB (0x10000)
+  SRAM总大小:    20KB (0x5000)
+  Flash页大小:   1KB (0x400)
+
+分区参数:
+  Bootloader起始:    0x08000000
+  Bootloader大小:    0x3000 (12KB)
+  OTA_Flag起始:      0x08003000
+  OTA_Flag大小:      0x100 (256字节)
+  APP1起始:          0x08003100
+  APP1最大大小:      0x5F00 (24320字节)
+  APP2起始:          0x08009000
+  APP2最大大小:      0x7000 (28672字节)
+  SRAM起始:          0x20000000
+  SRAM大小:          0x5000 (20KB)
+
+串口引脚:
+  USART0调试: PA9(TX) / PA10(RX) @115200 8N1
+  USART2 ESP:  PA2(TX) / PA3(RX)  @115200 8N1
+
+CAN引脚 (部分重映射):
+  CAN0: PB8(RX) / PB9(TX) @500kbps

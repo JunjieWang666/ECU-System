@@ -33,3 +33,4 @@
 .\objects\can.o: .\Libary\Include\gd32f10x_enet.h
 .\objects\can.o: E:\keil5 MDK\ARM\ARMCC\Bin\..\include\stdlib.h
 .\objects\can.o: .\Libary\Include\gd32f10x_misc.h
+.\objects\can.o: E:\keil5 MDK\ARM\ARMCC\Bin\..\include\stdio.h

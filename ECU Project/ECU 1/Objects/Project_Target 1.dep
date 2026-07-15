@@ -1,5 +1,5 @@
 Dependencies for Project 'Project', Target 'Target 1': (DO NOT MODIFY !)
-F (.\APP\main.c)(0x69CDE03F)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I .\APP -I .\BSP -I .\CMSIS -I .\Libary\Include -I .\FreeRtos -I .\FreeRtos\inc -I .\FreeRtos\port\RVDS\ARM_CM3 -I "..\ECU 1"-I.\RTE\_Target_1-I"E:\keil5 MDK\ARM\PACK\GigaDevice\GD32F10x_DFP\2.0.3\Device\Include"-I"E:\keil5 MDK\ARM\CMSIS\Include"-D__UVISION_VERSION="524" -DGD32F10X_MD -DUSE_STDPERIPH_DRIVER -DUSE_STDPERIPH_DRIVER -DGD32F30X_HD-o .\objects\main.o --omf_browse .\objects\main.crf --depend .\objects\main.d)
+F (.\APP\main.c)(0x6A4E1ED4)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I .\APP -I .\BSP -I .\CMSIS -I .\Libary\Include -I .\FreeRtos -I .\FreeRtos\inc -I .\FreeRtos\port\RVDS\ARM_CM3 -I "..\ECU 1"-I.\RTE\_Target_1-I"E:\keil5 MDK\ARM\PACK\GigaDevice\GD32F10x_DFP\2.0.3\Device\Include"-I"E:\keil5 MDK\ARM\CMSIS\Include"-D__UVISION_VERSION="524" -DGD32F10X_MD -DUSE_STDPERIPH_DRIVER -DUSE_STDPERIPH_DRIVER -DGD32F30X_HD-o .\objects\main.o --omf_browse .\objects\main.crf --depend .\objects\main.d)
 I (.\CMSIS\gd32f10x.h)(0x6985DDAE)
 I (.\CMSIS\core_cm3.h)(0x6985DDAF)
 I (E:\keil5 MDK\ARM\ARMCC\include\stdint.h)(0x588B8344)
@@ -37,7 +37,7 @@ I (E:\keil5 MDK\ARM\ARMCC\include\string.h)(0x588B8344)
 I (APP\main.h)(0x69AE31F8)
 I (..\ECU 1\can.h)(0x69CDDFBD)
 F (.\APP\main.h)(0x69AE31F8)()
-F (.\can.c)(0x69CDE04E)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I .\APP -I .\BSP -I .\CMSIS -I .\Libary\Include -I .\FreeRtos -I .\FreeRtos\inc -I .\FreeRtos\port\RVDS\ARM_CM3 -I "..\ECU 1"-I.\RTE\_Target_1-I"E:\keil5 MDK\ARM\PACK\GigaDevice\GD32F10x_DFP\2.0.3\Device\Include"-I"E:\keil5 MDK\ARM\CMSIS\Include"-D__UVISION_VERSION="524" -DGD32F10X_MD -DUSE_STDPERIPH_DRIVER -DUSE_STDPERIPH_DRIVER -DGD32F30X_HD-o .\objects\can.o --omf_browse .\objects\can.crf --depend .\objects\can.d)
+F (.\can.c)(0x6A4CCBAA)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I .\APP -I .\BSP -I .\CMSIS -I .\Libary\Include -I .\FreeRtos -I .\FreeRtos\inc -I .\FreeRtos\port\RVDS\ARM_CM3 -I "..\ECU 1"-I.\RTE\_Target_1-I"E:\keil5 MDK\ARM\PACK\GigaDevice\GD32F10x_DFP\2.0.3\Device\Include"-I"E:\keil5 MDK\ARM\CMSIS\Include"-D__UVISION_VERSION="524" -DGD32F10X_MD -DUSE_STDPERIPH_DRIVER -DUSE_STDPERIPH_DRIVER -DGD32F30X_HD-o .\objects\can.o --omf_browse .\objects\can.crf --depend .\objects\can.d)
 I (can.h)(0x69CDDFBD)
 I (.\Libary\Include\gd32f10x_rcu.h)(0x6985DDAF)
 I (.\CMSIS\gd32f10x.h)(0x6985DDAE)
@@ -70,6 +70,7 @@ I (.\Libary\Include\gd32f10x_can.h)(0x6985DDAF)
 I (.\Libary\Include\gd32f10x_enet.h)(0x6985DDAF)
 I (E:\keil5 MDK\ARM\ARMCC\include\stdlib.h)(0x588B8344)
 I (.\Libary\Include\gd32f10x_misc.h)(0x6985DDAF)
+I (E:\keil5 MDK\ARM\ARMCC\include\stdio.h)(0x588B8344)
 F (.\can.h)(0x69CDDFBD)()
 F (.\uart.c)(0x69BA41C0)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I .\APP -I .\BSP -I .\CMSIS -I .\Libary\Include -I .\FreeRtos -I .\FreeRtos\inc -I .\FreeRtos\port\RVDS\ARM_CM3 -I "..\ECU 1"-I.\RTE\_Target_1-I"E:\keil5 MDK\ARM\PACK\GigaDevice\GD32F10x_DFP\2.0.3\Device\Include"-I"E:\keil5 MDK\ARM\CMSIS\Include"-D__UVISION_VERSION="524" -DGD32F10X_MD -DUSE_STDPERIPH_DRIVER -DUSE_STDPERIPH_DRIVER -DGD32F30X_HD-o .\objects\uart.o --omf_browse .\objects\uart.crf --depend .\objects\uart.d)
 I (uart.h)(0x69B7BFEE)
@@ -106,7 +107,7 @@ I (E:\keil5 MDK\ARM\ARMCC\include\stdlib.h)(0x588B8344)
 I (.\Libary\Include\gd32f10x_misc.h)(0x6985DDAF)
 I (E:\keil5 MDK\ARM\ARMCC\include\stdio.h)(0x588B8344)
 F (.\uart.h)(0x69B7BFEE)()
-F (.\BSP\gd32f10x_it.c)(0x69CDDF5A)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I .\APP -I .\BSP -I .\CMSIS -I .\Libary\Include -I .\FreeRtos -I .\FreeRtos\inc -I .\FreeRtos\port\RVDS\ARM_CM3 -I "..\ECU 1"-I.\RTE\_Target_1-I"E:\keil5 MDK\ARM\PACK\GigaDevice\GD32F10x_DFP\2.0.3\Device\Include"-I"E:\keil5 MDK\ARM\CMSIS\Include"-D__UVISION_VERSION="524" -DGD32F10X_MD -DUSE_STDPERIPH_DRIVER -DUSE_STDPERIPH_DRIVER -DGD32F30X_HD-o .\objects\gd32f10x_it.o --omf_browse .\objects\gd32f10x_it.crf --depend .\objects\gd32f10x_it.d)
+F (.\BSP\gd32f10x_it.c)(0x6A4CD633)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I .\APP -I .\BSP -I .\CMSIS -I .\Libary\Include -I .\FreeRtos -I .\FreeRtos\inc -I .\FreeRtos\port\RVDS\ARM_CM3 -I "..\ECU 1"-I.\RTE\_Target_1-I"E:\keil5 MDK\ARM\PACK\GigaDevice\GD32F10x_DFP\2.0.3\Device\Include"-I"E:\keil5 MDK\ARM\CMSIS\Include"-D__UVISION_VERSION="524" -DGD32F10X_MD -DUSE_STDPERIPH_DRIVER -DUSE_STDPERIPH_DRIVER -DGD32F30X_HD-o .\objects\gd32f10x_it.o --omf_browse .\objects\gd32f10x_it.crf --depend .\objects\gd32f10x_it.d)
 I (BSP\gd32f10x_it.h)(0x6985DDAE)
 I (.\CMSIS\gd32f10x.h)(0x6985DDAE)
 I (.\CMSIS\core_cm3.h)(0x6985DDAF)
@@ -142,6 +143,7 @@ I (.\Libary\Include\gd32f10x_misc.h)(0x6985DDAF)
 I (.\APP\main.h)(0x69AE31F8)
 I (BSP\systick.h)(0x6985DDAE)
 I (..\ECU 1\can.h)(0x69CDDFBD)
+I (E:\keil5 MDK\ARM\ARMCC\include\stdio.h)(0x588B8344)
 F (.\BSP\gd32f10x_it.h)(0x6985DDAE)()
 F (.\BSP\gd32f10x_libopt.h)(0x6985DDAE)()
 F (.\BSP\systick.c)(0x69B0D6D1)(--c99 -c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I .\APP -I .\BSP -I .\CMSIS -I .\Libary\Include -I .\FreeRtos -I .\FreeRtos\inc -I .\FreeRtos\port\RVDS\ARM_CM3 -I "..\ECU 1"-I.\RTE\_Target_1-I"E:\keil5 MDK\ARM\PACK\GigaDevice\GD32F10x_DFP\2.0.3\Device\Include"-I"E:\keil5 MDK\ARM\CMSIS\Include"-D__UVISION_VERSION="524" -DGD32F10X_MD -DUSE_STDPERIPH_DRIVER -DUSE_STDPERIPH_DRIVER -DGD32F30X_HD-o .\objects\systick.o --omf_browse .\objects\systick.crf --depend .\objects\systick.d)

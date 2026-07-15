@@ -1,0 +1,169 @@
+ESP8266 WiFi AT通信 问题排查与修复记录
+=========================================
+
+硬件: GD32F103C8T6 + ESP8266 (ESP-01S)
+波特率: 115200 (USART1, PA2/PA3)
+日期: 2026-07
+
+
+问题1: PA2/PA3引脚映射错误——USART2 vs USART1
+------------------------------------------------
+现象: 逻辑分析仪抓PA2/PA3始终低电平，AT指令无任何响应。
+
+排查:
+  - 代码用USART2初始化，但查GD32F103C8T6数据手册发现
+    PA2的复用功能是USART1_TX，PA3是USART1_RX
+  - 芯片的USART2默认引脚是PB10/PB11
+
+根因: GD32F103C8T6引脚映射与代码不匹配：
+  - PA2 = USART1_TX (不是USART2_TX)
+  - PA3 = USART1_RX (不是USART2_RX)
+
+修复: 代码中所有 USART2 → USART1:
+  - 时钟: RCU_USART2 → RCU_USART1
+  - 外设: USART2 → USART1
+  - 中断: USART2_IRQn → USART1_IRQn
+  - 复位: RCU_USART2RST → RCU_USART1RST
+  - jump_to_app中反初始化同步修改
+
+
+问题2: AT指令无回应——ESP上电时序
+---------------------------------
+现象: MCU发送AT正常(TC=1)，但ESP无任何回应(wr=0)。
+
+排查:
+  - 幻象供电测试：MCU不接电源，仅用ESP的TX引脚漏电流供电。
+    此模式下AT能通——证明软件配置正确。
+  - 正常供电时：MCU 10ms启动，ESP 1~2秒启动。
+    MCU发AT时ESP还在加载固件→无响应→超时→跳转APP。
+
+根因: MCU和ESP同时上电时，MCU比ESP快100倍以上。
+
+修复: 在第一次AT指令前加约2秒延时:
+    for(volatile uint32_t d=0; d<2000; d++) delay(10000);
+
+
+问题3: ESP接收2字节后无更多数据——回显干扰
+-----------------------------------------
+现象: 换新ESP后wr=2，收到部分数据但strstr找不到"OK"。
+
+根因:
+  1. ESP默认开启回显(ATE0未发送)，ESP将收到的"AT\r\n"原样回传
+  2. esp_send_cmd_wait在发送期间不读RX缓冲，回显字节堆积导致溢出
+  3. 缓冲区残留上次命令的数据，干扰本次解析
+
+修复:
+  1. AT成功后立即发ATE0关闭回显:
+     esp_send_cmd_wait("ATE0\r\n", "OK", 1000);
+  2. esp_send_cmd_wait开头清空环形缓冲区:
+     __disable_irq();
+     rx_rd = rx_wr = 0;
+     __enable_irq();
+
+
+问题4: AT+RST后等待"ready"超时
+------------------------------
+现象: 发AT+RST后ESP重启，输出长启动日志(ets Jan 8 2013, rst cause:2...)
+     但"ready"在日志末尾，超时前未捕获到。
+
+根因:
+  1. ESP启动日志约150字节，包含"OK"片段(如load 0x40100000中的"OK")
+  2. 5秒超时不够长，或启动日志填满256字节缓冲后截断
+  3. AT+RST本身不必要——既然AT已通，ESP已经正常运行
+
+修复: 移除AT+RST步骤，简化初始化流程为:
+    等待2秒 → AT测试 → ATE0关回显 → AT+CWMODE=1 → 后续操作
+
+
+问题5: ST-LINK供电不足——CWJAP时ESP重启
+--------------------------------------
+现象: CWJAP连接WiFi时ESP输出启动日志，明显在重启。
+
+根因:
+  - ESP8266在WiFi发射时电流峰值可达300mA+
+  - ST-LINK的3.3V LDO通常只有100-150mA输出能力
+  - 电压跌落→ESP欠压复位→输出启动信息
+  - AT+CWLAP(仅扫描)不重启(电流小)，CWJAP(连接发射)必重启(电流大)
+
+验证: 用AT+CWLAP扫描成功(不重启)，CWJAP即重启——确认是发射功耗问题。
+
+解决方案: ESP必须独立供电。
+  - 推荐: AMS1117-3.3V模块(输入5V USB)，输出接ESP VCC
+  - 底线: 不能共用MCU的3.3V，不能共用ST-LINK的3.3V
+
+
+问题6: CWJAP响应不是"OK"而是"WIFI CONNECTED"/"WIFI GOT IP"
+----------------------------------------------------------
+现象: CWJAP命令后ESP已成功连接WiFi，但esp_send_cmd_wait("OK")超时。
+      TIMEOUT_RX显示收到"WIFI DISCONNECT\r\nWIFI CONNECTED\r\n"
+      但strstr(buf, "OK")找不到——因为"OK"根本没出现。
+
+根因:
+  - ESP对CWJAP的响应是非请求通知"WIFI CONNECTED"和"WIFI GOT IP"
+  - "OK"命令完成通知可能在DHCP完成后才发，或根本不发
+  - 不能用"OK"作为CWJAP的成功标志
+
+修复: CWJAP改等"WIFI GOT IP":
+    esp_send_cmd_wait(cw, "WIFI GOT IP", 30000)
+
+
+问题7: esp_http_get_text中AT命令缺少\r\n
+-----------------------------------------
+现象: 在esp_http_get_text函数中，AT+CIPSTART和AT+CIPSEND命令未带\r\n
+
+根因:
+  - 之前修改esp_send_cmd_wait去掉了自动追加\r\n的逻辑
+  - 调用者必须在命令字符串中包含\r\n
+  - esp_http_download_to_flash已修改，但esp_http_get_text被遗漏
+
+修复: 补上\r\n:
+    snprintf(cmd, ..., "AT+CIPSTART=\"TCP\",\"%s\",%u\r\n", ...);
+    snprintf(cmd, ..., "AT+CIPSEND=%u\r\n", ...);
+
+
+问题8: 轮询接收改为中断接收
+---------------------------
+现象: 原代码用轮询方式读USART标志位，效率低且可能丢字节。
+
+修复: 改为中断+环形缓冲区:
+  - 静态环形缓冲区: rx_ring[256], rx_rd, rx_wr
+  - USART1_IRQHandler: 收到字节→填入缓冲区
+  - esp_recv_byte_timed: 从缓冲区读取(不再直接读USART寄存器)
+  - esp_uart_init末尾使能RXNE中断
+
+
+问题9: AT+CWLAP扫描结果溢出
+---------------------------
+现象: WiFi扫描结果超过256字节，TIMEOUT_RX截断，收不到"OK"
+
+根因: AT+CWLAP返回多行数据(+CWLAP:...)，附近WiFi多时轻松超过256字节。
+      当前缓冲区和诊断输出都只有256字节。
+
+注: 此问题仅影响调试输出，不影响正常功能。
+    扫描结果长度不可控，生产环境不需要此命令。
+
+
+═══════════════════════════════════════════════════════════════
+
+最终可工作的ESP初始化流程
+=========================
+
+  1. delay 2秒 (等ESP上电启动)
+  2. AT\r\n → OK          (验证ESP在线)
+  3. ATE0\r\n → OK        (关闭回显)
+  4. AT+CWMODE=1\r\n → OK (设为Station客户端模式)
+  5. AT+CWJAP=...\r\n → WIFI GOT IP  (连接WiFi，等拿到IP)
+  6. AT+CIPSTART=...\r\n → OK  (建立TCP连接)
+  7. AT+CIPSEND=...\r\n → >    (准备发送HTTP请求)
+  8. 发送HTTP GET请求
+  9. 接收HTTP响应
+
+
+硬件注意事项
+===========
+  1. ESP必须独立3.3V供电 (不可从MCU或ST-LINK取电)
+  2. ESP与MCU必须共地
+  3. ESP的CH_PD(EN)引脚必须接高电平(10kΩ上拉到3.3V)
+  4. 波特率: ESP和MCU均为115200 (但注意部分ESP出厂为9600)
+  5. PA2=MCU TX→ESP RX, PA3=MCU RX→ESP TX (交叉连接)
+  6. ESP-01S绝不可接5V——立即烧毁

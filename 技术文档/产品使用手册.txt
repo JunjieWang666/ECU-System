@@ -1,0 +1,1033 @@
+ECU双MCU嵌入式系统 — 产品使用手册
+======================================
+
+版本: 1.0
+适用硬件: GD32F103C8T6 × 2 (ECU1 + ECU2) + ESP8266 (ESP-01S)
+适用软件: Bootloader v2.0 + ECU1 v1.0 + ECU2 v1.0
+最后更新: 2026-07-12
+
+
+目录
+----
+一、系统概述
+二、硬件架构与接口定义
+三、Flash存储器分区布局
+四、系统启动流程
+五、CAN总线通信协议
+六、OTA远程升级系统
+七、调试串口与日志系统
+八、LED状态指示灯
+九、日常操作指南
+十、故障诊断与排除
+十一、安全防护机制
+十二、技术参数速查表
+附录A: 版本历史
+附录B: 引脚功能分配总表
+
+
+一、系统概述
+===========
+
+1.1 产品简介
+
+本系统是一个基于GD32F103C8T6的双MCU嵌入式控制平台，由两颗独立MCU
+（ECU1和ECU2）通过CAN总线互联组成。ECU1作为核心控制器，内嵌Bootloader
+支持WiFi OTA远程固件升级；ECU2负责传感器数据采集与显示。
+
+1.2 核心功能
+
+  【ECU1 — 主控制器 + OTA升级目标】
+  - 接收CAN报文（距离传感器数据、温湿度数据）
+  - 根据预设判定规则进行状态决策（安全/警告/危险）
+  - 通过CAN总线向ECU2发送状态指令和报警信息
+  - 通过USART0输出实时CAN通信日志
+  - Bootloader支持WiFi OTA远程固件升级（双分区回滚保护）
+
+  【ECU2 — 传感器控制器（独立MCU）】
+  - 驱动超声波距离传感器、DHT11温湿度传感器
+  - OLED显示屏实时显示传感器数据
+  - PWM输出控制
+  - 通过CAN总线向ECU1发送传感器数据
+  - 运行FreeRTOS实时操作系统
+
+  【Bootloader — 固件更新管理器】
+  - 上电自动检测OTA固件版本
+  - 通过ESP8266 WiFi模块从HTTP服务器下载新固件
+  - 双分区A/B无缝切换 + 启动失败自动回滚
+  - CRC32完整性校验
+  - Flash操作地址白名单保护（防误擦Bootloader自身）
+  - 异常自动复位恢复（不死机策略）
+
+1.3 系统拓扑图
+
+                    WiFi路由器
+                        |
+                   [ESP8266]
+                    (USART2)
+                       |
+  ┌─────────────────────┴──────────────────────┐
+  │                ECU1 MCU                    │
+  │  GD32F103C8T6 (主控制器)                    │
+  │  ├─ Bootloader (12KB) + OTA Flag (256B)    │
+  │  ├─ APP1 当前固件 (~24KB)                   │
+  │  ├─ APP2 备份固件 (~28KB)                   │
+  │  ├─ USART0 → 调试串口 (PC端查看日志)         │
+  │  ├─ USART2 → ESP8266 WiFi模块              │
+  │  ├─ CAN0   → CAN总线                       │
+  │  ├─ PA1    → LED运行指示 (500ms心跳)        │
+  │  └─ PA4    → LED故障告警 (异常时使用)        │
+  └────────────────┬───────────────────────────┘
+                   │ CAN总线 (500kbps)
+  ┌────────────────┴───────────────────────────┐
+  │                ECU2 MCU                    │
+  │  GD32F103C8T6 (传感器控制器)                │
+  │  ├─ FreeRTOS 实时操作系统                   │
+  │  ├─ 超声波传感器 (距离测量)                  │
+  │  ├─ DHT11 温湿度传感器                      │
+  │  ├─ OLED 显示屏 (I2C)                      │
+  │  ├─ PWM 输出 (PA2)                         │
+  │  ├─ CAN0 → CAN总线                         │
+  │  └─ USART0 → 调试串口                       │
+  └────────────────────────────────────────────┘
+
+  注意: ECU2是一颗完全独立的MCU芯片，与ECU1之间仅通过CAN总线(两根线)连接。
+        ECU1上的APP2分区是ECU1自身的固件备份，不是ECU2的程序。
+
+
+二、硬件架构与接口定义
+=====================
+
+2.1 MCU型号
+
+  项目        ECU1                   ECU2
+  ─────────────────────────────────────────
+  芯片型号    GD32F103C8T6           GD32F103C8T6
+  内核        Cortex-M3 @72MHz       Cortex-M3 @72MHz
+  Flash       64KB                   64KB
+  SRAM        20KB                   20KB
+  封装        LQFP-48                LQFP-48
+
+2.2 ECU1 引脚分配表
+
+  引脚    功能              方向        说明
+  ──────────────────────────────────────────────
+  PA1     LED运行指示       输出        500ms周期闪烁(ECU1固件)
+  PA2     USART2_TX         输出        ESP8266通信(115200bps)
+  PA3     USART2_RX         输入        ESP8266通信(115200bps)
+  PA4     LED故障告警       输出        异常时快闪/常亮(故障Handler)
+  PA9     USART0_TX         输出        调试串口(115200bps 8N1)
+  PA10    USART0_RX         输入        调试串口(115200bps 8N1)
+  PA13    SWDIO             双向        SWD调试接口（数据）
+  PA14    SWCLK             输入        SWD调试接口（时钟）
+  PB8     CAN0_RX           输入        CAN总线接收(部分重映射)
+  PB9     CAN0_TX           输出        CAN总线发送(部分重映射)
+  PC13    板载LED(可选)     输出        部分开发板自带，低电平点亮
+
+  ESP8266(ESP-01S)模块连接:
+  ESP引脚   MCU引脚           说明
+  ─────────────────────────────────────
+  VCC       外部3.3V电源      ***严禁接MCU 3.3V引脚*** 必须独立供电
+  GND       与MCU共地        必须共地
+  TX        PA3 (USART2_RX)  交叉连接 — ESP的TX接MCU的RX
+  RX        PA2 (USART2_TX)  交叉连接 — ESP的RX接MCU的TX
+  CH_PD     3.3V (拉高)      使能引脚，必须接高电平
+  RST       3.3V (可选)      外部复位（可不接，AT+RST软复位即可）
+
+  ***特别警告***:
+  ESP-01S的工作电压是3.3V，绝不可接入5V电源！ 5V会立即烧毁ESP模块，
+  并通过TX/RX引脚反灌电流至MCU，可能导致MCU损坏。
+  如果MCU的3.3V LDO输出电流不足（通常<500mA），ESP工作时会将电压拉低
+  至1.5V以下，造成系统不稳定。必须为ESP配置独立的3.3V稳压电源。
+
+2.3 ECU2 引脚分配表
+
+  引脚    功能              方向        说明
+  ──────────────────────────────────────────────
+  PA2     PWM输出           输出        可由PWM控制
+  PB8     CAN0_RX           输入        CAN总线接收(部分重映射)
+  PB9     CAN0_TX           输出        CAN总线发送(部分重映射)
+  PA9     USART0_TX         输出        调试串口(115200bps)
+  PA10    USART0_RX         输入        调试串口(115200bps)
+  I2C引脚 OLED显示屏(SSD1306) 双向       I2C通信
+  -       超声波传感器       双向        Trig/Echo
+  -       DHT11温湿度传感器  双向        单总线
+
+2.4 CAN总线接线
+
+  CAN总线需要外接CAN收发器芯片(如TJA1050/SN65HVD230):
+
+  MCU端           CAN收发器         CAN总线
+  ──────────────────────────────────────────────
+  PB8 (CAN_RX) →  RXD            ← H (CAN_H)
+  PB9 (CAN_TX) →  TXD            ← L (CAN_L)
+
+  ***注意***:
+  - CAN_H和CAN_L之间需要在两端各接120Ω终端电阻
+  - 两个MCU的CAN收发器连接到同一对CAN_H/CAN_L总线上
+  - 总线通信速率固定为500kbps
+
+
+三、Flash存储器分区布局
+======================
+
+3.1 ECU1 MCU Flash分区 (总计64KB)
+
+  分区名称        起始地址        结束地址        大小        用途
+  ─────────────────────────────────────────────────────────────────
+  Bootloader      0x08000000      0x08002FFF      12KB        启动管理程序
+  OTA_Flag        0x08003000      0x080030FF      256字节     OTA双分区管理区
+  APP1            0x08003100      0x08008FFF      ~24KB       当前运行固件
+  APP2            0x08009000      0x0800FFFF      ~28KB       备份固件/OTA下载区
+
+  分区示意图:
+
+    0x08000000 ┌──────────────────────┐
+               │  Bootloader (12KB)   │  ← 只读保护，不可擦除
+    0x08003000 ├──────────────────────┤
+               │  OTA_Flag (256B)     │  ← 存储分区信息+版本号
+    0x08003100 ├──────────────────────┤
+               │  APP1 (~24KB)        │  ← 当前运行固件
+    0x08009000 ├──────────────────────┤
+               │  APP2 (~28KB)        │  ← 备份/OTA下载目标
+    0x08010000 └──────────────────────┘  (64KB末尾)
+
+3.2 ECU2 MCU Flash分区 (独立芯片，总计64KB)
+
+  分区名称        起始地址        结束地址        大小        用途
+  ─────────────────────────────────────────────────────────────────
+  全部Flash       0x08000000      0x0800FFFF      64KB        ECU2全部固件
+                                                                (含FreeRTOS)
+
+  ECU2是独立MCU芯片，拥有自己完整的64KB Flash空间。它不受ECU1的Flash
+  分区影响，两个芯片的Flash完全独立。
+
+3.3 SRAM布局 (两个MCU相同，每个20KB)
+
+  区域            起始地址        结束地址        大小
+  ──────────────────────────────────────────────────────
+  RW+ZI数据       0x20000000      0x20004FFF      20KB
+  (含全局变量、堆、栈)
+
+  ECU1的Bootloader和APP不会同时运行，共享同一段SRAM。
+
+
+四、系统启动流程
+==============
+
+4.1 正常启动流程
+
+  上电/复位
+      │
+      ▼
+  ┌─────────────────────────────┐
+  │ Bootloader 启动              │
+  │ - 系统时钟初始化(72MHz)       │
+  │ - USART0调试串口初始化         │
+  │ - USART2 ESP通信串口初始化     │
+  └─────────────┬───────────────┘
+                │
+                ▼
+  ┌─────────────────────────────┐
+  │ 读取OTA标志区(0x08003000)    │
+  │ - 验证Magic=0xA5A55A5A       │
+  │ - 确定当前运行分区            │
+  │ - 确定闲置分区(OTA目标)       │
+  │ - 读取当前固件版本号          │
+  └─────────────┬───────────────┘
+                │
+                ▼
+  ┌─────────────────────────────┐
+  │ ESP8266 WiFi初始化           │
+  │ - AT测试 → AT+RST复位        │
+  │ - AT+CWMODE=1 设置Station    │
+  │ - AT+CWJAP 连接WiFi路由器     │
+  └─────────────┬───────────────┘
+                │
+          ┌─────┴─────┐
+          │ WiFi成功？  │
+          └─────┬─────┘
+        成功     │     失败
+          │      │      │
+          ▼      │      ▼
+  ┌───────────┐ │  ┌──────────────┐
+  │获取服务器  │ │  │跳过OTA检查    │
+  │version.txt│ │  │直接跳转当前APP │
+  └─────┬─────┘ │  └──────────────┘
+        │       │
+   ┌────┴────┐  │
+   │版本不同？│  │
+   └────┬────┘  │
+   不同  │  相同 │
+    │    │   │   │
+    ▼    │   ▼   │
+  ┌────┐ │ ┌──────────┐
+  │OTA │ │ │版本无变化 │
+  │升级│ │ │跳过OTA    │
+  └──┬─┘ │ └────┬─────┘
+     │   │      │
+     ▼   │      │
+  ┌────────────┐
+  │下载新固件到 │
+  │闲置分区     │
+  │- CRC32校验  │
+  │- 切换分区   │
+  │- 写OTA标志  │
+  └─────┬──────┘
+        │
+        ▼
+  ┌─────────────────────────────┐
+  │ 启动计数(boot_attempts)检查  │
+  │ - 每次启动 +1                │
+  │ - 超过MAX_BOOT_ATTEMPTS(3)   │
+  │   → 自动回滚到闲置分区       │
+  └─────────────┬───────────────┘
+                │
+                ▼
+  ┌─────────────────────────────┐
+  │ APP有效性校验                │
+  │ - 检查SP在SRAM范围内          │
+  │ - 外设反初始化(USART0/2等)    │
+  │ - 关闭SysTick和全局中断       │
+  │ - SCB->VTOR设置为APP起始地址  │
+  │ - 设置MSP为APP的初始栈指针    │
+  │ - DSB/ISB同步屏障             │
+  │ - 跳转到APP Reset_Handler     │
+  └─────────────┬───────────────┘
+                │
+                ▼
+  ┌─────────────────────────────┐
+  │ ECU1 APP启动                 │
+  │ - __enable_irq() 重新开中断  │
+  │ - UART0_Init() 初始化串口    │
+  │ - CAN_Init() 初始化CAN总线   │
+  │ - LED心跳开始闪烁            │
+  │ - 进入主循环(CAN消息处理)     │
+  └─────────────────────────────┘
+
+4.2 OTA升级触发条件
+
+  以下情况会触发OTA升级:
+  1. 服务器version.txt内容与Flash中存储的版本号不同
+  2. 首次上电（Flash中version为空）且服务器版本号非空
+  3. 手动擦除OTA标志区(0x08003000)后复位
+
+  以下情况不会触发OTA升级:
+  1. WiFi连接失败 → 直接跳转当前APP
+  2. 服务器不可达/超时 → 直接跳转当前APP
+  3. version.txt获取失败 → 直接跳转当前APP
+  4. 服务器版本号与Flash版本号相同 → 直接跳转当前APP
+
+4.3 启动失败自动回滚机制
+
+  如果当前APP固件有Bug导致无法正常运行（连续复位）:
+
+    第1次上电: boot_attempts = 1 → 跳转APP → 异常 → 复位
+    第2次上电: boot_attempts = 2 → 跳转APP → 异常 → 复位
+    第3次上电: boot_attempts = 3 → 达到上限
+             → 自动切换到闲置分区的旧固件
+             → boot_attempts 清零
+             → 跳转到旧固件运行
+
+  此机制不需要任何人工干预，设备自动恢复。
+
+  注意: 每次OTA升级成功后boot_attempts会清零。
+        如果两个分区的固件都损坏，设备会Halt在Bootloader中
+        （串口输出 "FATAL: No valid APP! Halted."），
+        此时只能通过重新触发OTA恢复。
+
+
+五、CAN总线通信协议
+==================
+
+5.1 物理层参数
+
+  参数              数值              说明
+  ───────────────────────────────────────────
+  通信速率          500 kbps          高速CAN
+  采样点            约80%             SJW=1TQ, BS1=5TQ, BS2=3TQ
+  预分频            24                72MHz / 24 = 3MHz CAN时钟
+  工作模式          正常模式          CAN_NORMAL_MODE
+  帧格式            标准帧(11位ID)    CAN_FF_STANDARD
+  帧类型            数据帧            CAN_FT_DATA
+  终端电阻          120Ω × 2          CAN_H和CAN_L两端各一个
+  收发器            外部CAN收发器     TJA1050/SN65HVD230等
+
+5.2 CAN报文ID定义
+
+  CAN ID    方向              数据长度    含义
+  ─────────────────────────────────────────────────
+  0x001     ECU2 → ECU1       4字节       超声波距离数据
+  0x002     ECU2 → ECU1       4字节       温湿度传感器数据
+  0x003     ECU1 → ECU2       1字节       ECU1状态响应
+  0x004     ECU1 → ECU2       2字节       ECU1报警响应
+
+5.3 报文详细格式
+
+  【ID=0x001 距离报文】(ECU2→ECU1)
+  ┌──────────────────────────────────────┐
+  │ data[0-3]  距离值(mm)  IEEE 754单精度浮点 │
+  │ 示例: 距离=1234.5mm                   │
+  │ → data = {0x44,0x9A,0x50,0x00}       │
+  └──────────────────────────────────────┘
+
+  【ID=0x002 温湿度报文】(ECU2→ECU1)
+  ┌──────────────────────────────────────┐
+  │ data[0]  温度整数部分 (int8)           │
+  │ data[1]  温度小数部分 (×100)           │
+  │ data[2]  湿度整数部分 (int8)           │
+  │ data[3]  湿度小数部分 (×100)           │
+  │ 示例: 温度=25.5℃, 湿度=60.3%          │
+  │ → data = {25, 50, 60, 30}            │
+  └──────────────────────────────────────┘
+
+  【ID=0x003 状态报文】(ECU1→ECU2)
+  ┌──────────────────────────────────────┐
+  │ data[0]  状态值:                      │
+  │   0 = 安全 (距离 > 100mm)              │
+  │   1 = 警告 (50mm ≤ 距离 ≤ 100mm)       │
+  │   2 = 危险 (距离 < 50mm)               │
+  └──────────────────────────────────────┘
+
+  【ID=0x004 报警报文】(ECU1→ECU2)
+  ┌──────────────────────────────────────┐
+  │ data[0]  温度报警:                     │
+  │   0 = 正常 (20℃ ≤ T ≤ 30℃)            │
+  │   1 = 过高 (T > 30℃)                  │
+  │   2 = 过低 (T < 20℃)                  │
+  │ data[1]  湿度报警:                     │
+  │   0 = 正常 (30% ≤ H ≤ 60%)            │
+  │   1 = 过高 (H > 60%)                  │
+  │   2 = 过低 (H < 30%)                  │
+  └──────────────────────────────────────┘
+
+5.4 CAN报文判定规则汇总
+
+  距离判定:
+    距离 > 100mm    → 状态 = 0 (安全)
+    50mm ≤ 距离 ≤ 100mm → 状态 = 1 (警告)
+    距离 < 50mm     → 状态 = 2 (危险)
+
+  温度判定:
+    20℃ ≤ T ≤ 30℃  → 报警 = 0 (正常)
+    T > 30℃         → 报警 = 1 (过高)
+    T < 20℃         → 报警 = 2 (过低)
+
+  湿度判定:
+    30% ≤ H ≤ 60%   → 报警 = 0 (正常)
+    H > 60%         → 报警 = 1 (过高)
+    H < 30%         → 报警 = 2 (过低)
+
+
+六、OTA远程升级系统
+==================
+
+6.1 OTA系统架构
+
+  服务器端 (PC):
+    ┌─────────────────────────────┐
+    │ Nginx HTTP服务器             │
+    │ ├─ /ota/firmware.bin (固件)  │
+    │ └─ /ota/version.txt (版本号) │
+    └──────────────┬──────────────┘
+                   │ WiFi局域网
+    ┌──────────────┴──────────────┐
+    │ ESP8266 (ESP-01S)           │
+    │ ├─ AT命令模式                │
+    │ ├─ TCP客户端                 │
+    │ └─ 串口透传数据到MCU         │
+    └──────────────┬──────────────┘
+                   │ USART2 (PA2/PA3, 115200)
+    ┌──────────────┴──────────────┐
+    │ ECU1 Bootloader              │
+    │ ├─ HTTP GET请求拼接          │
+    │ ├─ +IPD数据包解析            │
+    │ ├─ HTTP头解析(Content-Length)│
+    │ ├─ CRC32流式计算+Flash写入   │
+    │ └─ 双分区切换管理            │
+    └─────────────────────────────┘
+
+6.2 OTA升级完整流程
+
+  1. Bootloader上电 → 连接WiFi
+  2. HTTP GET /ota/version.txt → 获取服务器版本号
+  3. 比较服务器版本 vs Flash中版本
+     - 相同 → 跳过OTA
+     - 不同 → 进入升级流程
+  4. HTTP GET /ota/firmware.bin → 开始下载
+  5. 解析HTTP响应头 → 提取Content-Length
+  6. 校验Content-Length ≤ 目标分区容量
+  7. 擦除目标Flash分区（地址白名单检查）
+  8. 流式接收HTTP body:
+     - 每收到256字节 → 写入Flash → 增量更新CRC32
+  9. 下载完成 → CRC32校验
+  10. 更新OTA标志: 切换运行/闲置分区 + 写入新版本号
+  11. 跳转到新固件
+
+6.3 服务器配置要求
+
+  Nginx配置核心参数:
+    监听端口:    80 (HTTP)
+    固件URL:     /ota/firmware.bin
+    版本URL:     /ota/version.txt
+    MIME类型:    .bin → application/octet-stream
+
+  目录结构:
+    nginx/html/ota/
+    ├── firmware.bin      ← 固件二进制文件 (Keil编译→fromelf转.bin)
+    ├── version.txt       ← 版本号纯文本文件 (如 "v1.0.2")
+    └── archive/          ← 历史版本归档(可选)
+
+  详细配置说明请参考: 《OTA固件服务器配置与操作指南.txt》
+
+6.4 版本号管理
+
+  - 版本号存储在Flash的OTA标志区 (ota_flag_t.version[32])
+  - 服务器版本号通过HTTP GET /ota/version.txt获取
+  - 版本比较使用strncmp（字符串精确比较）
+  - 版本号格式建议: v<主版本>.<次版本>.<修订号> (如 v1.2.3)
+  - 版本号最大长度: 31个字符（含'\0'共32字节）
+
+6.5 OTA安全保护机制
+
+  【地址白名单】
+  Flash擦除操作只允许在[APP1_BASE, APP2_END]范围内执行。
+  任何试图擦除Bootloader自身(0x08000000-0x08002FFF)或OTA标志区
+  (0x08003000-0x080030FF)的操作都会被拒绝。
+
+  【Content-Length上限检查】
+  固件大小不得超过目标分区容量（APP1: ~24KB, APP2: ~28KB）。
+  超大固件会被拒绝下载，防止越界写入覆盖相邻分区。
+
+  【双分区保护】
+  新固件始终下载到闲置分区（idle_partition），不覆盖当前运行分区。
+  只有下载+校验全部成功后，才切换分区标志。下载过程中断电或失败，
+  下次上电仍然从原分区启动。
+
+  【boot_attempts回滚】
+  APP连续3次启动失败（每次复位后Bootloader计数+1）自动回滚到
+  闲置分区的旧固件。此机制确保Bug固件不会永久性地让设备不可用。
+
+  【异常复位而非死循环】
+  所有致命异常(NMI/HardFault/MemManage/BusFault/UsageFault)均触发
+  NVIC_SystemReset()，不复进入死循环。复位后Bootloader重新运行，
+  通过boot_attempts机制自动回滚或继续。
+
+6.6 OTA操作步骤 (简明版)
+
+  步骤1: 在Keil中编译新固件
+  步骤2: 使用fromelf将.hex转为.bin格式
+  步骤3: 将firmware.bin复制到Nginx的ota目录
+  步骤4: 编辑version.txt写入新版本号
+  步骤5: 确认Nginx运行中，浏览器验证文件可访问
+  步骤6: 复位ECU1 → Bootloader自动检测新版本并升级
+  步骤7: 通过串口日志观察升级过程
+  步骤8: 升级完成后确认ECU1正常运行（LED心跳 + CAN通信）
+
+  详细说明请参考: 《OTA固件服务器配置与操作指南.txt》
+
+
+七、调试串口与日志系统
+=====================
+
+7.1 串口配置
+
+  ECU1调试串口: USART0 (PA9=TX, PA10=RX), 115200 bps, 8N1
+  ECU2调试串口: USART0 (PA9=TX, PA10=RX), 115200 bps, 8N1
+  ESP通信串口:  USART2 (PA2=TX, PA3=RX), 115200 bps, 8N1
+
+  连接方法:
+  - 使用USB转串口模块(TTL电平, 3.3V)连接MCU的TX/RX/GND
+  - PC端使用串口终端软件: PuTTY / TeraTerm / SecureCRT
+  - 设置: 115200 bps, 8数据位, 1停止位, 无校验, 无流控
+
+7.2 日志格式说明
+
+  所有日志以统一前缀分类:
+
+  前缀      含义              示例
+  ──────────────────────────────────────────────
+  [OK]     操作成功完成       [OK] WiFi connected
+  [FAIL]   操作失败(不可恢复)  [FAIL] ESP no response
+  [WARN]   警告(可降级运行)   [WARN] ID=0x001 data_len too short
+  [INFO]   一般信息           [INFO] run_partition=1, version=v1.0.0
+  [BOOT]   启动/跳转阶段      ===== Bootloader Start =====
+  [OTA]    OTA升级阶段        [OTA] New version detected
+  [ESP]    ESP通信阶段        [ESP] Initializing ESP8266...
+  [FLASH]  Flash操作阶段      [FLASH] Erasing target partition...
+
+7.3 Bootloader典型日志序列
+
+  【正常启动 → 无更新 → 跳转APP】
+  ===== Bootloader Start =====
+  [INFO] OTA flag: run=1 idle=2 ver=v1.0.0 boot=0/3
+  [ESP] ESP AT OK
+  [ESP] ESP resetting...
+  [ESP] ESP ready
+  [ESP] ESP station mode set
+  [ESP] WiFi joining...
+  [OK] WiFi connected
+  [INFO] Fetching version...
+  [INFO] Server version: v1.0.0
+  [INFO] Version unchanged, skip OTA
+  [INFO] Boot attempts: 1/3, partition=1
+  [INFO] Jumping to APP at 0x08003100...
+
+  【正常启动 → 有新版本 → OTA升级】
+  ===== Bootloader Start =====
+  [INFO] OTA flag: run=1 idle=2 ver=v1.0.0 boot=0/3
+  ...（WiFi连接同上）...
+  [INFO] Server version: v1.0.2
+  [OTA] New version, starting OTA...
+  [INFO] Firmware size: 28564 bytes
+  [FLASH] Erasing target partition...
+  [OK] Flash erase complete
+  [OTA] Receiving firmware body...
+  [OK] Download OK: 28564 bytes, CRC=0xA1B2C3D4
+  [OTA] OTA flag written, jumping to new APP...
+
+  【WiFi连接失败 → 跳过OTA】
+  ===== Bootloader Start =====
+  ...（ESP初始化）...
+  [FAIL] WiFi join
+  [INFO] Boot attempts: 1/3, partition=1
+  [INFO] Jumping to APP at 0x08003100...
+
+  【Boot回滚触发】
+  [INFO] Boot attempts: 3/3, partition=2
+  [WARN] Max attempts! Rolling back...
+  [WARN] Rolled back to partition 1
+  [INFO] Jumping to APP at 0x08003100...
+
+  【无有效APP → Halt】
+  [FATAL] No valid APP! Halted.
+  (MCU停在此处，等待外部复位或SWD烧录恢复)
+
+7.4 ECU1 APP典型日志序列
+
+  [INFO] ===== ECU1 Start =====
+  [INFO] System clock: 108MHz
+  [OK] CAN0 GPIO+Struct init done (PB8/RX, PB9/TX, 500kbps)
+  [OK] UART0 initialized, 115200bps
+  [INFO] ECU1 ready, LED=PA1, waiting for CAN messages...
+  [OK] Distance=123.45mm -> State=0 (sent ID=0x003)
+  [OK] T=25.50C H=60.30% -> Alarm(T=0,H=0) (sent ID=0x004)
+
+
+八、LED状态指示灯
+================
+
+8.1 ECU1 LED定义
+
+  GPIO    位置         用途
+  ─────────────────────────────────────
+  PA1     外接LED      运行状态指示 (ECU1 APP)
+  PA4     外接LED      故障告警指示 (异常Handler)
+  PC13    板载LED      部分开发板自带 (低电平点亮)
+
+8.2 ECU1 LED状态表
+
+  场景                    PA1(运行LED)    PA4(故障LED)     说明
+  ──────────────────────────────────────────────────────────────
+  Bootloader启动中        灭              灭              日志在串口输出
+  WiFi连接中              灭              灭              等待连接
+  OTA下载中               灭              灭              日志在串口输出
+  OTA下载完成             灭              灭              即将跳转
+  APP正常运行             500ms心跳       灭              正常状态
+  WiFi连接失败            灭              闪3次后灭       指示网络故障
+  OTA下载失败             灭              慢闪            指示升级失败
+  OTA标志写入失败         灭              常亮            指示Flash故障
+  HardFault等异常         灭              快闪(2-5次)    指示故障类型
+  无有效APP (Halt)        灭              快闪            等待OTA恢复
+
+8.3 ECU1 Update (OTA测试版) LED
+
+  GPIO    用途           闪烁频率
+  ─────────────────────────────────────
+  PA4     双用途LED       正常运行: 200ms快闪
+                          异常时: 故障码闪烁 + 复位
+
+  注意: ECU1 Update版本将LED从PA1改为PA4（与标准ECU1不同），
+        用于OTA升级后可直观确认已切换到新版固件。
+
+8.4 ECU2 LED/显示
+
+  ECU2通过OLED显示屏输出传感器数据和状态信息，不使用独立LED指示。
+
+8.5 LED故障码定义 (仅异常Handler触发时)
+
+  快闪次数    异常类型          含义
+  ──────────────────────────────────────────
+  1次         NMI               不可屏蔽中断（硬件故障）
+  2次         HardFault         硬件错误（最常见）
+  3次         MemManage         内存保护违规
+  4次         BusFault          总线错误
+  5次         UsageFault        用法错误（非法指令等）
+
+  观察方法: 上电后如果LED快闪若干次后MCU复位，记录快闪次数即可定位故障类型。
+
+
+九、日常操作指南
+==============
+
+9.1 首次使用
+
+  步骤1: 硬件连接检查
+    - 确认ECU1和ECU2的SWD接口连接正常（用于烧录）
+    - 确认CAN收发器接线正确，120Ω终端电阻已接
+    - 确认ESP8266使用独立3.3V供电（非MCU引脚供电）
+    - 确认USB转串口模块连接正确（TX接RX, RX接TX, GND共地）
+
+  步骤2: 烧录固件
+    a. 先烧录ECU2固件（使用Keil或J-Link工具）
+    b. 再烧录ECU1的Bootloader + APP1固件
+       注意顺序: 先Bootloader(0x08000000)再APP1(0x08003100)
+    c. 烧录完成后按RESET键或重新上电
+
+  步骤3: 配置OTA服务器
+    a. 在PC上安装Nginx
+    b. 创建ota目录并放入firmware.bin和version.txt
+    c. 确认PC防火墙允许80端口入站
+    d. 确认PC IP地址与Bootloader代码中OTA_SERVER_IP一致
+    e. 浏览器访问 http://<PC_IP>/ota/version.txt 验证
+    (详细步骤见: 《OTA固件服务器配置与操作指南.txt》)
+
+  步骤4: 配置WiFi
+    - 确认ESP8266能连接到的WiFi路由器SSID和密码
+    - 确认Bootloader代码中 WIFI_SSID 和 WIFI_PASS 正确
+    - 确认PC服务器与ESP8266在同一局域网内
+
+  步骤5: 验证系统
+    a. 打开串口终端(115200,8N1)，连接ECU1的USART0
+    b. ECU1上电 → 观察Bootloader日志
+    c. Bootloader跳转到ECU1 APP → 观察ECU1启动日志
+    d. ECU2上电 → 观察CAN通信日志
+    e. 确认ECU1的PA1 LED 500ms心跳闪烁
+
+9.2 日常固件升级
+
+  步骤1: 在Keil中打开ECU1工程 → 修改版本号 → 编译
+  步骤2: fromelf转.bin → 复制到Nginx ota目录 → 覆盖firmware.bin
+  步骤3: 更新version.txt为新的版本号
+  步骤4: 按ECU1的RESET键（或重新上电）
+  步骤5: 串口观察OTA升级日志 → 确认升级成功
+
+9.3 紧急回滚
+
+  如果新固件导致ECU1无法正常工作:
+
+  方法A: 利用boot_attempts自动回滚
+    连续按RESET键3次 → Bootloader自动检测到3次启动失败
+    → 自动回滚到旧固件（无需人工干预）
+
+  方法B: 服务器端降级
+    将Nginx ota目录中放入旧版firmware.bin + 改version.txt为旧版本号
+    → 复位ECU1 → 触发OTA"升级"到旧版本
+
+  方法C: 擦除OTA标志区
+    使用J-Link/SWD工具擦除0x08003000处256字节
+    → 复位后Bootloader重新初始化默认值
+    → 服务器上任意版本都会触发OTA下载
+
+
+十、故障诊断与排除
+=================
+
+10.1 串口无输出
+
+  可能原因:
+  1. USB转串口模块接线错误（TX/RX接反）
+     → 交换TX和RX线
+  2. 波特率不匹配
+     → 确认设置为115200, 8N1, 无流控
+  3. MCU未上电或处于复位状态
+     → 检查MCU供电(3.3V)、RESET引脚电平
+  4. Bootloader未烧录或固件损坏
+     → 通过SWD重新烧录Bootloader
+  5. 串口模块为5V电平(MCU为3.3V)
+     → 更换为3.3V电平的USB转串口模块
+
+10.2 ESP8266 WiFi连接失败
+
+  日志: [FAIL] ESP no response
+  原因: ESP8266未响应AT命令
+  排查:
+  1. 检查ESP8266供电（独立3.3V，非MCU引脚供电）
+  2. 检查ESP的TX/RX是否交叉连接正确（TX→RX, RX→TX）
+  3. 检查ESP的CH_PD引脚是否接3.3V（必须拉高才能工作）
+  4. 尝试给ESP重新烧录AT固件
+
+  日志: [FAIL] WiFi join
+  原因: ESP已响应但无法连接WiFi路由器
+  排查:
+  1. 检查SSID和密码是否正确
+  2. 检查WiFi路由器是否启用了MAC地址过滤
+  3. 检查WiFi信号强度（ESP-01S天线较小，信号弱）
+  4. 确认路由器工作在2.4GHz频段（ESP8266不支持5GHz）
+
+10.3 OTA下载失败
+
+  日志: [FAIL] get version / [FAIL] OTA download
+  排查:
+  1. 确认Nginx已启动: tasklist | findstr nginx (Windows)
+  2. 确认防火墙允许80端口入站
+  3. 浏览器访问 http://<PC_IP>/ota/version.txt 验证服务器可用
+  4. 确认PC的IP地址与Bootloader代码中的 OTA_SERVER_IP 一致
+  5. 检查version.txt文件内容是否纯文本、无BOM头
+  6. 检查firmware.bin文件是否存在且大小合理(~20-28KB)
+
+10.4 ECU1 CAN通信异常
+
+  现象: 无CAN收发日志，或CAN错误日志
+  排查:
+  1. 检查CAN收发器芯片供电(通常5V或3.3V)
+  2. 检查CAN_H和CAN_L之间是否有120Ω终端电阻
+  3. 检查CAN收发器与MCU的RXD/TXD引脚连接
+  4. 确认ECU1和ECU2的CAN总线物理连通
+  5. 确认两端CAN波特率一致(500kbps)
+  6. 检查ECU1是否设置了SCB->VTOR = 0x08003100
+     (未设置会导致CAN中断向量表指向Bootloader的地址)
+
+10.5 ECU1频繁复位
+
+  现象: 串口反复出现 "===== Bootloader Start ====="
+  排查:
+  1. 观察复位前的最后一条日志，定位触发原因
+  2. 如果出现 [FAIL] HardFault → 检查固件是否正确编译、栈是否溢出
+  3. 如果boot_attempts到达3触发回滚 → 回滚是正常的保护行为
+  4. 如果LED快闪后复位 → 记录快闪次数对照故障码表
+  5. 通过SWD调试器连接后查看SCB->CFSR/HFSR寄存器定位根因
+
+10.6 ECU2显示异常
+
+  1. OLED无显示 → 检查I2C连接(VCC, GND, SCL, SDA)
+  2. 传感器数据为0 → 检查传感器供电和数据引脚连接
+  3. CAN发送失败 → 参考ECU1 CAN通信异常的排查步骤
+
+10.7 MCU硬件损坏
+
+  现象: MCU无任何反应，3.3V和GND之间短路，芯片异常发热
+  常见原因: ESP8266接入5V电源 → 过压烧毁
+  预防:
+  - ESP8266必须使用独立3.3V供电
+  - 不可将ESP的VCC接到MCU的5V或USB 5V
+  - 不同电压系统之间加电平转换电路
+
+
+十一、安全防护机制
+=================
+
+11.1 防变砖保护
+
+  【Flash写保护】
+  - Bootloader区(0x08000000-0x08002FFF): 代码中地址白名单禁止擦除
+  - OTA标志区(0x08003000-0x080030FF): 地址白名单禁止擦除
+  - 只有APP1和APP2分区允许擦除和写入
+
+  【下载保护】
+  - Content-Length必须 ≤ 目标分区容量，否则拒绝下载
+  - 新固件始终写入闲置分区，不覆盖当前运行固件
+  - 下载完成后才切换分区标志
+
+  【启动保护】
+  - APP有效性校验: SP必须在合法SRAM范围内
+  - boot_attempts机制: 3次启动失败自动回滚
+  - 回滚后如果仍然失败 → Halt状态等待重新OTA
+
+  【运行保护】
+  - 所有致命异常触发NVIC_SystemReset()而非死循环
+  - 非致命异常halt等待调试器（SVC/PendSV/DebugMon）
+
+11.2 CRC32完整性校验
+
+  - 算法: CRC32逐位流式计算（无查找表，节省Flash空间）
+  - 多项式: 0xEDB88320 (IEEE 802.3标准反射多项式)
+  - 计算方式: 增量流式计算（边下载边计算，不需一次缓存全部数据）
+  - 内存占用: 仅4字节CRC状态 + 256字节写缓冲
+
+  CRC32只能检测随机数据传输错误（误码），不能防止恶意篡改。
+  对于教学实验场景足够；生产环境建议增加RSA/ECDSA数字签名验证。
+
+11.3 已知局限
+
+  1. HTTP明文传输 — 固件在WiFi网络中明文传输，同一网络中的攻击者
+     可以截获固件数据
+  2. CRC32可被伪造 — 攻击者可以重新计算CRC32值，无法检测篡改
+  3. 无安全启动链 — MCU未使用RDP读保护或Secure Boot
+  4. ESP8266固件安全性 — ESP-01S可能被远程攻击
+  5. 无加密密钥存储 — 版本号和固件不含加密签名
+  6. Bootloader自身无法OTA — Bootloader升级需要SWD烧录
+
+11.4 改进建议 (非必须，供参考)
+
+  1. 更换支持TLS的WiFi模块 (如ESP32-C3)，实现HTTPS下载
+  2. 增加固件签名验证 (HMAC-SHA256或ECDSA)
+  3. 启用MCU的Flash读保护(RDP Level 1)
+  4. 增加独立看门狗(IWDG)防止代码卡死在超时循环中
+  5. 实现Bootloader自升级能力（需占用额外Flash空间）
+  6. 增加安全认证芯片 (如ATECC608A)
+
+
+十二、技术参数速查表
+===================
+
+12.1 MCU参数 (ECU1和ECU2相同)
+
+  参数              数值
+  ──────────────────────────────────────
+  芯片型号          GD32F103C8T6
+  内核              ARM Cortex-M3
+  最高主频          72MHz (实际配置108MHz)
+  Flash总容量       64KB
+  SRAM总容量        20KB
+  Flash页大小       1KB (擦除最小单位)
+  Flash写入单位     32位 (4字节)
+  GPIO电压          3.3V
+  工作温度          -40℃ ~ +85℃
+
+12.2 Flash分区参数 (ECU1)
+
+  参数              起始地址        大小
+  ─────────────────────────────────────────
+  Bootloader        0x08000000      0x3000 (12KB)
+  OTA_Flag          0x08003000      0x0100 (256B)
+  APP1              0x08003100      0x5F00 (~24KB)
+  APP2              0x08009000      0x7000 (~28KB)
+
+12.3 通信接口参数
+
+  接口    引脚                 波特率/速率    用途
+  ──────────────────────────────────────────────────
+  USART0  PA9(TX), PA10(RX)   115200 bps     调试日志
+  USART2  PA2(TX), PA3(RX)    115200 bps     ESP8266通信
+  CAN0    PB8(RX), PB9(TX)    500 kbps        ECU1↔ECU2
+  SWD     PA13(SWDIO), PA14(SWCLK)  —        调试烧录
+
+12.4 WiFi/ESP8266参数
+
+  参数              数值
+  ──────────────────────────────────────
+  模块型号          ESP-01S (ESP8266EX)
+  工作电压          3.3V (±0.3V)
+  工作电流          平均~80mA, 峰值~300mA
+  WiFi标准          802.11 b/g/n (仅2.4GHz)
+  AT固件版本        建议 v2.2.0 或更新
+  与MCU接口         UART (115200,8N1)
+  通信模式          AT命令模式 (非透传)
+
+12.5 CAN总线参数
+
+  参数              数值
+  ──────────────────────────────────────
+  速率              500 kbps
+  CAN时钟            3MHz (72MHz / 24)
+  预分频             24
+  SJW                1 TQ
+  BS1                5 TQ
+  BS2                3 TQ
+  采样点             约80%
+  帧格式             标准帧 (11位ID)
+  帧类型             数据帧
+  终端电阻           120Ω
+
+12.6 Bootloader源码配置参数
+
+  参数              默认值              说明
+  ────────────────────────────────────────────────
+  WIFI_SSID         "HUAWEI-91B1D1"     WiFi名称 (需按实际修改)
+  WIFI_PASS         "wjj20051221"       WiFi密码 (需按实际修改)
+  OTA_SERVER_IP     "192.168.3.14"      Nginx服务器IP (需按实际修改)
+  OTA_SERVER_PORT   80                  HTTP端口
+  OTA_PATH          "/firmware.bin"     固件URL路径
+  OTA_VERSION_PATH  "/version.txt"      版本文件URL路径
+  MAX_BOOT_ATTEMPTS 3                   最大启动尝试次数
+  Stack_Size        0xC00 (3072字节)    启动文件栈大小
+
+  ***注意***: WIFI_SSID、WIFI_PASS、OTA_SERVER_IP 必须根据实际环境修改。
+  修改后需重新编译Bootloader并通过SWD烧录到ECU1。
+
+12.7 串口日志终端配置
+
+  参数              设置值
+  ──────────────────────────────────────
+  波特率            115200
+  数据位            8
+  停止位            1
+  校验位            无
+  流控              无
+  换行符            CR+LF (\r\n)
+  编码              UTF-8
+
+
+附录A: 版本历史
+==============
+
+  版本      日期          变更内容
+  ──────────────────────────────────────────────
+  v1.0      2026-07-12    初始版本，完整系统手册
+
+
+附录B: 引脚功能分配总表
+======================
+
+ECU1 MCU 全部引脚分配:
+
+  GPIO    功能            方向      备注
+  ──────────────────────────────────────────────────
+  PA0     (空闲)           —        可用于扩展
+  PA1     LED运行指示      输出      500ms心跳 (ECU1)
+           LED运行指示      输出      200ms快闪 (ECU1 Update)
+  PA2     USART2_TX        输出      ESP8266通信
+  PA3     USART2_RX        输入      ESP8266通信
+  PA4     LED故障告警      输出      异常Handler
+           LED运行指示      输出      200ms快闪 (仅ECU1 Update版本)
+  PA5     (空闲)           —        可用于扩展
+  PA6     (空闲)           —        可用于扩展
+  PA7     (空闲)           —        可用于扩展
+  PA8     (空闲)           —        可用于扩展
+  PA9     USART0_TX        输出      调试串口
+  PA10    USART0_RX        输入      调试串口
+  PA11    (空闲)           —        可用于扩展 (CAN默认引脚)
+  PA12    (空闲)           —        可用于扩展 (CAN默认引脚)
+  PA13    SWDIO            双向      SWD调试数据
+  PA14    SWCLK            输入      SWD调试时钟
+  PA15    (空闲)           —        可用于扩展
+  PB0     (空闲)           —        可用于扩展
+  PB1     (空闲)           —        可用于扩展
+  PB2     (空闲)           —        可用于扩展 (BOOT1)
+  PB3     (空闲)           —        可用于扩展 (JTDO)
+  PB4     (空闲)           —        可用于扩展 (JNTRST)
+  PB5     (空闲)           —        可用于扩展
+  PB6     (空闲)           —        可用于扩展
+  PB7     (空闲)           —        可用于扩展
+  PB8     CAN0_RX           输入      CAN总线 (部分重映射)
+  PB9     CAN0_TX           输出      CAN总线 (部分重映射)
+  PB10    (空闲)           —        可用于扩展 (USART3_TX备选)
+  PB11    (空闲)           —        可用于扩展 (USART3_RX备选)
+  PB12    (空闲)           —        可用于扩展
+  PB13    (空闲)           —        可用于扩展
+  PB14    (空闲)           —        可用于扩展
+  PB15    (空闲)           —        可用于扩展
+  PC13    板载LED(可选)    输出      低电平点亮 (部分开发板)
+  PC14    (空闲)           —        可用于扩展 (32.768KHz晶振)
+  PC15    (空闲)           —        可用于扩展 (32.768KHz晶振)
+  PD0     (OSCIN)          —        8MHz外部晶振
+  PD1     (OSCOUT)         —        8MHz外部晶振
+
+ECU2 MCU 占用引脚 (其余空闲):
+
+  GPIO    功能            方向      备注
+  ──────────────────────────────────────────────────
+  PA2     PWM输出          输出      可控脉宽调制
+  PA9     USART0_TX        输出      调试串口
+  PA10    USART0_RX        输入      调试串口
+  PB8     CAN0_RX          输入      CAN总线 (部分重映射)
+  PB9     CAN0_TX          输出      CAN总线 (部分重映射)
+  -       I2C_SCL          双向      OLED显示屏
+  -       I2C_SDA          双向      OLED显示屏
+  -       超声波Trig       输出      超声波传感器触发
+  -       超声波Echo       输入      超声波传感器回波
+  -       DHT11            双向      温湿度传感器单总线
+
+══════════════════════════════════════
+  文档结束
+══════════════════════════════════════

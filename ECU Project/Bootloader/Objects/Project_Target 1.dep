@@ -1,5 +1,5 @@
 Dependencies for Project 'Project', Target 'Target 1': (DO NOT MODIFY !)
-F (.\APP\main.c)(0x69CC7CC2)(--c99 -c --cpu Cortex-M3 -g -O0 --apcs=interwork --split_sections -I .\APP -I .\BSP -I .\CMSIS -I .\Libary\Include -I E:\QT\Tools\mingw1310_64\include -I E:\QT\Tools\mingw1310_64\x86_64-w64-mingw32\include-I.\RTE\_Target_1-I"E:\keil5 MDK\ARM\PACK\GigaDevice\GD32F10x_DFP\2.0.3\Device\Include"-I"E:\keil5 MDK\ARM\CMSIS\Include"-D__UVISION_VERSION="524" -DGD32F10X_MD -DUSE_STDPERIPH_DRIVER -DUSE_STDPERIPH_DRIVER -DGD32F30X_HD-o .\objects\main.o --omf_browse .\objects\main.crf --depend .\objects\main.d)
+F (.\APP\main.c)(0x6A5780CB)(--c99 -c --cpu Cortex-M3 -g -O0 --apcs=interwork --split_sections -I .\APP -I .\BSP -I .\CMSIS -I .\Libary\Include -I E:\QT\Tools\mingw1310_64\include -I E:\QT\Tools\mingw1310_64\x86_64-w64-mingw32\include-I.\RTE\_Target_1-I"E:\keil5 MDK\ARM\PACK\GigaDevice\GD32F10x_DFP\2.0.3\Device\Include"-I"E:\keil5 MDK\ARM\CMSIS\Include"-D__UVISION_VERSION="524" -DGD32F10X_MD -DUSE_STDPERIPH_DRIVER -DUSE_STDPERIPH_DRIVER -DGD32F30X_HD-o .\objects\main.o --omf_browse .\objects\main.crf --depend .\objects\main.d)
 I (.\CMSIS\gd32f10x.h)(0x6985DDAE)
 I (.\CMSIS\core_cm3.h)(0x6985DDAF)
 I (E:\keil5 MDK\ARM\ARMCC\include\stdint.h)(0x588B8344)
@@ -35,7 +35,7 @@ I (E:\keil5 MDK\ARM\ARMCC\include\string.h)(0x588B8344)
 I (E:\keil5 MDK\ARM\ARMCC\include\stdio.h)(0x588B8344)
 I (E:\keil5 MDK\ARM\ARMCC\include\ctype.h)(0x588B8344)
 F (.\APP\main.h)(0x69AE31F8)()
-F (.\BSP\gd32f10x_it.c)(0x69CA20DC)(--c99 -c --cpu Cortex-M3 -g -O0 --apcs=interwork --split_sections -I .\APP -I .\BSP -I .\CMSIS -I .\Libary\Include -I E:\QT\Tools\mingw1310_64\include -I E:\QT\Tools\mingw1310_64\x86_64-w64-mingw32\include-I.\RTE\_Target_1-I"E:\keil5 MDK\ARM\PACK\GigaDevice\GD32F10x_DFP\2.0.3\Device\Include"-I"E:\keil5 MDK\ARM\CMSIS\Include"-D__UVISION_VERSION="524" -DGD32F10X_MD -DUSE_STDPERIPH_DRIVER -DUSE_STDPERIPH_DRIVER -DGD32F30X_HD-o .\objects\gd32f10x_it.o --omf_browse .\objects\gd32f10x_it.crf --depend .\objects\gd32f10x_it.d)
+F (.\BSP\gd32f10x_it.c)(0x6A4CE3FA)(--c99 -c --cpu Cortex-M3 -g -O0 --apcs=interwork --split_sections -I .\APP -I .\BSP -I .\CMSIS -I .\Libary\Include -I E:\QT\Tools\mingw1310_64\include -I E:\QT\Tools\mingw1310_64\x86_64-w64-mingw32\include-I.\RTE\_Target_1-I"E:\keil5 MDK\ARM\PACK\GigaDevice\GD32F10x_DFP\2.0.3\Device\Include"-I"E:\keil5 MDK\ARM\CMSIS\Include"-D__UVISION_VERSION="524" -DGD32F10X_MD -DUSE_STDPERIPH_DRIVER -DUSE_STDPERIPH_DRIVER -DGD32F30X_HD-o .\objects\gd32f10x_it.o --omf_browse .\objects\gd32f10x_it.crf --depend .\objects\gd32f10x_it.d)
 I (BSP\gd32f10x_it.h)(0x6985DDAE)
 I (.\CMSIS\gd32f10x.h)(0x6985DDAE)
 I (.\CMSIS\core_cm3.h)(0x6985DDAF)
@@ -869,7 +869,7 @@ F (.\CMSIS\core_cm3.h)(0x6985DDAF)()
 F (.\CMSIS\core_cmFunc.h)(0x6985DDAF)()
 F (.\CMSIS\core_cmInstr.h)(0x6985DDAF)()
 F (.\CMSIS\gd32f10x.h)(0x6985DDAE)()
-F (.\CMSIS\startup_gd32f10x_md.s)(0x69B0DE7A)(--cpu Cortex-M3 -g --apcs=interwork -I.\RTE\_Target_1-I"E:\keil5 MDK\ARM\PACK\GigaDevice\GD32F10x_DFP\2.0.3\Device\Include"-I"E:\keil5 MDK\ARM\CMSIS\Include"--pd "__UVISION_VERSION SETA 524" --pd "GD32F10X_MD SETA 1" --pd "USE_STDPERIPH_DRIVER SETA 1"--list .\listings\startup_gd32f10x_md.lst --xref -o .\objects\startup_gd32f10x_md.o --depend .\objects\startup_gd32f10x_md.d)
+F (.\CMSIS\startup_gd32f10x_md.s)(0x6A4CCAEE)(--cpu Cortex-M3 -g --apcs=interwork -I.\RTE\_Target_1-I"E:\keil5 MDK\ARM\PACK\GigaDevice\GD32F10x_DFP\2.0.3\Device\Include"-I"E:\keil5 MDK\ARM\CMSIS\Include"--pd "__UVISION_VERSION SETA 524" --pd "GD32F10X_MD SETA 1" --pd "USE_STDPERIPH_DRIVER SETA 1"--list .\listings\startup_gd32f10x_md.lst --xref -o .\objects\startup_gd32f10x_md.o --depend .\objects\startup_gd32f10x_md.d)
 F (.\CMSIS\system_gd32f10x.c)(0x6985DDAF)(--c99 -c --cpu Cortex-M3 -g -O0 --apcs=interwork --split_sections -I .\APP -I .\BSP -I .\CMSIS -I .\Libary\Include -I E:\QT\Tools\mingw1310_64\include -I E:\QT\Tools\mingw1310_64\x86_64-w64-mingw32\include-I.\RTE\_Target_1-I"E:\keil5 MDK\ARM\PACK\GigaDevice\GD32F10x_DFP\2.0.3\Device\Include"-I"E:\keil5 MDK\ARM\CMSIS\Include"-D__UVISION_VERSION="524" -DGD32F10X_MD -DUSE_STDPERIPH_DRIVER -DUSE_STDPERIPH_DRIVER -DGD32F30X_HD-o .\objects\system_gd32f10x.o --omf_browse .\objects\system_gd32f10x.crf --depend .\objects\system_gd32f10x.d)
 I (CMSIS\gd32f10x.h)(0x6985DDAE)
 I (CMSIS\core_cm3.h)(0x6985DDAF)

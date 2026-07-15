@@ -35,3 +35,4 @@
 .\objects\gd32f10x_it.o: .\APP\main.h
 .\objects\gd32f10x_it.o: BSP\systick.h
 .\objects\gd32f10x_it.o: ..\ECU 1\can.h
+.\objects\gd32f10x_it.o: E:\keil5 MDK\ARM\ARMCC\Bin\..\include\stdio.h
